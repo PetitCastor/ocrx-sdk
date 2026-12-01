@@ -51,8 +51,7 @@ see `Program.cs`'s check) — a corpus is captured live, then replayed offline a
   optional `VideoFps`) instead of `CorpusDir` to drive the same run from an MP4 — see
   [Video sources](#video-sources) — exactly one of the two must be set (TASK-26).
 
-See the [public OCRX documentation](https://ocrx.org/docs) for engine replay flags,
-[`docs/PROTOCOL.md`](PROTOCOL.md#backpressure-and-stream-end) for
+See [`docs/PROTOCOL.md`](PROTOCOL.md#backpressure-and-stream-end) for
 the replay-vs-live backpressure policy, and
 [`docs/PLUGIN-AUTHORING.md`](PLUGIN-AUTHORING.md#7-testing) for writing the parity test itself.
 

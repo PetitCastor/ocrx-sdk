@@ -9,7 +9,7 @@ Governance: `buf.yaml` at the repo root plus the `proto-guard` job in `.github/w
 Every PR is linted and compared against `master` with `buf breaking` at `WIRE_JSON` level, so a
 field cannot be deleted, renumbered or retyped without CI going red.
 
-Public integration guidance lives in the [OCRX documentation](https://ocrx.org/docs). Engine
+Public integration guidance lives in [`PLUGIN-AUTHORING.md`](PLUGIN-AUTHORING.md). Engine
 implementation details remain private; the protocol source and compatibility rules remain public here.
 
 ## Transport
