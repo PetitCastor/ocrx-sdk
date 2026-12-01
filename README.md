@@ -59,7 +59,7 @@ not reference these projects by path.
 - [Protocol and compatibility rules](docs/PROTOCOL.md)
 - [Replay and parity testing](docs/REPLAY.md)
 - [Release compatibility matrix](docs/COMPATIBILITY.md)
-- [Public website documentation](https://ocrx.org/docs)
+- [OCRX website and download](https://ocrx.org)
 
 The protobuf package, field numbers, service names, and behavior remain unchanged from the v1 wire
 contract; generated C# types live under `Ocrx.Contracts.Proto`.
