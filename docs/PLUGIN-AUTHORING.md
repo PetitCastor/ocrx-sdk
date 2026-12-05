@@ -902,7 +902,8 @@ The test project — `dotnet new xunit -n MyPlugin.Tests`, then:
 
 ## See also
 
-- [OCRX documentation](https://ocrx.org/docs) — installation, plugin management, and troubleshooting.
+- [OCRX](https://ocrx.org) — download the engine; [ocrx-releases](https://github.com/PetitCastor/ocrx-releases) covers
+  installing it and [ocrx-plugins](https://github.com/PetitCastor/ocrx-plugins) the official plugins.
 - [`PROTOCOL.md`](PROTOCOL.md) — transport, handshake, version policy, coordinate spaces.
 - [`REPLAY.md`](REPLAY.md) — corpus layout, capture, and replay.
 - [`COMPATIBILITY.md`](COMPATIBILITY.md) — protocol/engine/SDK version matrix and the rules for
