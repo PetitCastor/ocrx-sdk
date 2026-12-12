@@ -15,10 +15,10 @@ game files, or inspect network traffic.
 | Package | Purpose |
 | --- | --- |
 | `Ocrx.Contracts` | Stable gRPC wire contract and shared ROI/OCR value types. |
-| `Ocrx.Sdk` | Plugin host, configuration, outputs, and engine client. |
+| `Ocrx.Sdk` | Plugin host, configuration, outputs, engine client, the page bridge and the HTML settings form. |
 | `Ocrx.Sdk.Testing` | Tick builders, fake services, and real-engine replay harness. |
 | `Ocrx.Sdk.Overlay` | Optional click-through Windows overlay output. |
-| `Ocrx.Sdk.Window` | Window host for a plugin's own settings window. |
+| `Ocrx.Sdk.Window` | Deprecated: window host for a plugin's own settings window. Use the HTML settings form in `Ocrx.Sdk` instead. |
 | `Ocrx.Plugin.Template` | `dotnet new ocrx-plugin` project template. |
 
 All OCRX 2 packages use the same version train, and the first public release is `2.0.0`. Nothing

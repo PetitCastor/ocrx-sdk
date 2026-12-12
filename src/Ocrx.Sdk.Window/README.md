@@ -1,5 +1,15 @@
 # Ocrx.Sdk.Window
 
+> **Deprecated.** Every public type here is marked `[Obsolete]` (diagnostic `OCRX001`) and the package
+> is removed in the next major SDK release. A plugin's settings now live in its page inside the OCRX
+> window: declare the same fields (`SelectField`, `ToggleField`, `IntField`, `FloatField`,
+> `StringField`, `GroupField`, `HelpField`, now in the `Ocrx.Sdk.Forms` namespace of `Ocrx.Sdk`, with
+> `FormField` as their base) and hand them to `SettingsPage`, which drives the SDK's HTML form
+> (`view/ocrx-settings.js`). The engine owns the pop-out window, so `PluginWindowHost` has no
+> replacement. See
+> [A settings page](https://github.com/PetitCastor/ocrx-sdk/blob/master/docs/PLUGIN-AUTHORING.md#11-a-settings-page).
+> This package still builds and works unchanged until then; suppress `OCRX001` while you move.
+
 Window host for a plugin's own settings window. `PluginWindowHost` runs a WinForms `Form` on a
 background STA thread and handles the plumbing: the form is built on first use, a second
 `ShowAsync()` restores and activates it, closing it hides it, and `Dispose()` closes it and ends the

@@ -10,6 +10,7 @@ namespace Ocrx.Sdk.Window;
 /// an edit made while another is running is sent when that one finishes. Edits not yet sent (a text box
 /// typed in but not left) are sent when the window is deactivated or closed, and survive a refresh.
 /// </summary>
+[Obsolete(Obsoletion.Message, DiagnosticId = Obsoletion.DiagnosticId, UrlFormat = Obsoletion.Url)]
 public sealed class SettingsForm : Form
 {
     private const int ContentWidth = 440;

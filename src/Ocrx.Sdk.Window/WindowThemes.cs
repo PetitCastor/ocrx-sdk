@@ -1,6 +1,7 @@
 namespace Ocrx.Sdk.Window;
 
 /// <summary>Stores a <see cref="WindowTheme"/> as text and tells whether it is dark right now.</summary>
+[Obsolete(Obsoletion.Message, DiagnosticId = Obsoletion.DiagnosticId, UrlFormat = Obsoletion.Url)]
 public static class WindowThemes
 {
     private const string SystemValue = "system";

@@ -5,6 +5,9 @@
     <UseWindowsForms>true</UseWindowsForms>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- The package under test is deprecated as a whole (OCRX001); its own tests keep covering it until
+         it is removed. -->
+    <NoWarn>$(NoWarn);OCRX001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

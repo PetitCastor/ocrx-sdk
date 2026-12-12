@@ -1,7 +1,7 @@
 # Plugin settings
 
-> **Deprecated.** A plugin now owns its settings window: declare `IOcrxPlugin.HasSettingsWindow`
-> and open the window from `OnOpenSettings` (see §11 of [PLUGIN-AUTHORING.md](PLUGIN-AUTHORING.md)).
+> **Deprecated.** A plugin now shows its settings in its own page inside the OCRX window, drawn by the
+> SDK's settings form (`Ocrx.Sdk.Forms.SettingsPage`; see §11 of [PLUGIN-AUTHORING.md](PLUGIN-AUTHORING.md)).
 > The projection described below (`SettingsSpec` / `ApplySettings`) still works but is removed in a
 > later major release. It is not marked `[Obsolete]`.
 

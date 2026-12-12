@@ -5,6 +5,7 @@ namespace Ocrx.Sdk.Window;
 /// readout that moves in <paramref name="Step"/>s from <paramref name="Min"/>; otherwise a number box.
 /// The range must be a whole number of steps, and a value off that grid is snapped to the nearest step.
 /// </summary>
+[Obsolete(Obsoletion.Message, DiagnosticId = Obsoletion.DiagnosticId, UrlFormat = Obsoletion.Url)]
 public sealed record IntField(
     string Id, string Label, int Value, int? Min = null, int? Max = null, int Step = 1, string? Unit = null,
     string? Description = null)

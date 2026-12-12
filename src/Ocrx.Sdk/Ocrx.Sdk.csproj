@@ -40,6 +40,17 @@
           PackageBuildAction="None" PackageCopyToOutput="true" PackageFlatten="false" />
   </ItemGroup>
 
+  <!-- The settings form (Ocrx.Sdk.Forms.SettingsPage), shipped the same way so it sits beside
+       ocrx-page.js in view/. A page that uses it loads both files; one that does not ignores them. -->
+  <ItemGroup>
+    <None Update="Plugin\Page\ocrx-settings.js" Pack="true"
+          PackagePath="contentFiles\any\any\view\ocrx-settings.js"
+          PackageBuildAction="None" PackageCopyToOutput="true" PackageFlatten="false" />
+    <None Update="Plugin\Page\ocrx-settings.css" Pack="true"
+          PackagePath="contentFiles\any\any\view\ocrx-settings.css"
+          PackageBuildAction="None" PackageCopyToOutput="true" PackageFlatten="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Ocrx.Contracts\Ocrx.Contracts.csproj" />
   </ItemGroup>
