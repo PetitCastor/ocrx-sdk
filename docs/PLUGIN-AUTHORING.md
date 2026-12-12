@@ -18,7 +18,7 @@ and tested outside this repository against the real SDK — see [§8](#8-cold-st
 - [7. Testing](#7-testing)
 - [8. Cold-start checklist](#8-cold-start-checklist)
 - [9. Config, CLI, and compatibility](#9-config-cli-and-compatibility)
-- [10. A read-only view in the OCRX window](#10-a-read-only-view-in-the-ocrx-window)
+- [10. A page in the OCRX window](#10-a-page-in-the-ocrx-window)
 - [11. A settings window](#11-a-settings-window)
 - [Appendix: manual project setup](#appendix-manual-project-setup)
 
@@ -719,18 +719,19 @@ matrix of which protocol/engine/SDK versions actually shipped together is in
 proto type, never `Grpc.*`) is the one that survives a wire change; CI greps for exactly that
 (`.github/workflows/ci.yml`, "Plugin boundary grep gate").
 
-## 10. A read-only view in the OCRX window
+## 10. A page in the OCRX window
 
-A plugin can show one read-only page in its own tab of the OCRX window. The page is for looking, not
-for acting: there is no channel from the page back to the plugin or to the engine's control API.
-Settings that someone edits belong in the plugin's own [settings window](#11-a-settings-window); a
-view only displays.
+A plugin can supply one HTML page that OCRX shows inside its own window, or in a pop-out window for a
+second screen. The page is the plugin's whole UI: an app plugin's page is the app, a settings-only
+plugin's page is its settings form. OCRX hosts the page and never draws plugin content; messages
+between the page and the plugin go through the engine, which relays them without reading them.
 
-**Declaring a view.** There is no manifest field. A plugin declares a view by shipping
-`view/index.html` beside its executable, the same way it declares settings by shipping
-`settings-spec.json`. The engine shows a tab only for an installed plugin whose install directory
-contains that file. Use plain HTML, CSS and ES modules (no bundler, as in the engine's own `ui/`) and
-copy the folder to the output directory:
+**Declaring a page.** Ship `view/index.html` (plus the files it references) beside the executable and
+say so:
+
+```csharp
+public bool HasPage => true;
+```
 
 ```xml
 <ItemGroup>
@@ -738,48 +739,98 @@ copy the folder to the output directory:
 </ItemGroup>
 ```
 
-**Publishing data.** The plugin writes one JSON document, replacing it whole whenever it changes:
-
-```csharp
-var path = PluginView.DataPath("MyPlugin");   // %LOCALAPPDATA%\OCRX\MyPlugin\view-data.json
-PluginView.WriteData(path, new { items = rows, updatedAt = DateTimeOffset.UtcNow });
-```
-
-The engine watches exactly that file, and the folder name is the plugin's own folder under
-`%LOCALAPPDATA%\OCRX`, so the engine never opens a path the plugin supplied. The engine derives the
-data folder from the plugin's install folder name, so the two must be equal (`MyPlugin` installs to
-`...\MyPlugin` and writes to `%LOCALAPPDATA%\OCRX\MyPlugin`). `DataPath` rejects names ending in a dot
-or space and Windows reserved names (`CON`, `NUL`, `PRN`, `AUX`, `COM1` to `COM9`, `LPT1` to `LPT9`). The write goes through a
-temporary file and a rename. A document over `PluginView.MaxDataBytes` (1 MiB), or one that is not
-valid JSON, is ignored and the page keeps the last good one; `WriteData` refuses to produce an
-oversized document. A plugin that writes anywhere persistent should skip `WriteData` when
-`EngineInfo.ReplayMode` is set, like any other persistent write.
-
-**What the page sees.** The engine serves `view/` under its own origin and renders it in an iframe
-with `sandbox="allow-scripts"` (no `allow-same-origin`, so the page has an opaque origin and cannot
-reach the window's token or the control API), under a CSP that allows only the page's own files and
-no network. The current document is delivered with `postMessage`, once when the page loads and again
-on every change:
-
-```js
-window.addEventListener('message', (event) => {
-  if (event.source !== window.parent) return;      // only the host window talks to the page
-  render(event.data);                              // the parsed contents of view-data.json
-});
-```
-
-The engine ignores every message that comes from the iframe: the channel is one-way.
-
-The page must not load anything from a scheme-qualified or protocol-relative URL (`http:`, `https:`,
-`ws:`, `data:`, `blob:`, `//host`); namespace URIs such as `xmlns` are fine; `PluginViewAssert` in
-`Ocrx.Sdk.Testing` checks that and that the entry file ships:
+`HasPage` is read once per connect and defaults to `false`. Use plain HTML, CSS and ES modules (no
+bundler). The page may load nothing from outside its own folder — no `http:`, `https:`, `ws:`,
+`data:`, `blob:` or `//host` URL — and `PluginViewAssert` in `Ocrx.Sdk.Testing` checks that, and that
+the entry file ships:
 
 ```csharp
 PluginViewAssert.IsDeclaredAndSelfContained(installDirectory);
 ```
 
-**Compatibility.** Additive. No wire or `ProtocolVersion` change: the view rides on two files the
-engine already knows how to locate. An older engine ignores them, and the plugin simply has no tab.
+**The bridge.** The `Ocrx.Sdk` package puts `ocrx-page.js` in `view/` of your build and publish
+output (reference `Ocrx.Sdk` directly, as the template does). Load it before your own scripts; it
+defines one global, `ocrx`, and the same page then works inside the OCRX window, in a pop-out, and
+opened on its own in a browser while you develop it:
+
+```html
+<script src="ocrx-page.js"></script>
+<script type="module" src="main.js"></script>
+```
+
+```js
+ocrx.onMessage((message) => {             // every message the plugin sends, parsed
+  if (message.type === "data") render(message.rows);
+});
+ocrx.post({ type: "pick-date", date: "2026-12-12" });   // to IOcrxPlugin.OnPageMessage
+
+document.documentElement.dataset.ocrxTheme;   // "light" or "dark", also ocrx.theme
+ocrx.onTheme((theme) => redrawChart(theme));
+```
+
+| Member | What it does |
+| --- | --- |
+| `ocrx.post(value)` | Sends any JSON-serialisable value to the plugin. Throws a `RangeError` over 1 MiB of UTF-8 JSON and a `TypeError` for a value with no JSON form. |
+| `ocrx.onMessage(fn)` | Calls `fn(value)` for each message from the plugin, in order. Messages that arrive before the first handler is registered are kept for it, so registering late loses nothing. Returns an unregister function. |
+| `ocrx.theme`, `ocrx.onTheme(fn)` | The theme of the window showing the page. Also set as `<html data-ocrx-theme>` and as the root `color-scheme`, so CSS can follow it with `[data-ocrx-theme="dark"]` or `light-dark()`. |
+| `ocrx.hosted` | `false` when the page was opened on its own: `post` is then a no-op and nothing arrives. |
+
+**The plugin side.** The page's messages arrive in `OnPageMessage`; the plugin answers through its
+services:
+
+```csharp
+public async Task OnPageMessage(string json, IPluginServices services, CancellationToken ct)
+{
+    var command = JsonSerializer.Deserialize<PageCommand>(json);   // the user's input: validate it
+    if (command?.Type == "pick-date")
+    {
+        _date = command.Date;
+        await services.PostToPageAsync(ViewData(), ct);            // state: kept for later pages
+    }
+}
+
+// From a tick, a timer, anywhere: the page's data changed.
+await ctx.Services.PostToPageAsync(ViewData(), ct);
+```
+
+- **`PostToPageAsync` is for state.** The SDK keeps the latest message of each top-level `"type"` and
+  sends them again, oldest first, to every page that opens later: first open, reload, pop-out, or a
+  page still open when the plugin reconnects. The page therefore never asks for its data; it draws
+  whatever arrives. Give every state message a `"type"`; messages without one share a single slot. At
+  most 32 types are kept.
+- **`SendToPageAsync` is for one-shot replies**, such as the answer to a request the page just made.
+  It is not kept, so a page that opens later never sees it.
+- **Both check the message:** one JSON text, at most `PluginPage.MaxMessageBytes` (1 MiB) of UTF-8,
+  else `ArgumentException`. Both are safe from any thread. With no page open, or between connects,
+  nothing is sent (a posted message is still kept).
+- **`OnPageMessage` runs off the tick loop**, one message at a time in the order the page sent them.
+  It never overlaps another page message but can overlap `OnTickAsync`, so state shared with the tick
+  needs a lock or a hand-off. A message arriving while 256 still wait is dropped and logged; a throw
+  is logged, not fatal.
+- **The json is the user's input.** The engine relays it without reading it, so validate it as you
+  would any request.
+
+**Testing.** `FakePluginServices` in `Ocrx.Sdk.Testing` drives the page side:
+
+```csharp
+var services = new FakePluginServices();
+await services.SendPageMessageAsync(plugin, """{"type":"pick-date","date":"2026-12-12"}""");
+
+Assert.Contains(services.SentToPage, m => m.Contains("\"date\":\"2026-12-12\""));   // what an open page got
+Assert.Single(services.PageState);                                              // what a new page would get
+```
+
+**Compatibility.** Additive: `Hello.has_page` and three new `oneof` arms, no `ProtocolVersion`
+change. An engine that predates the page contract ignores the flag and shows no page; the plugin's
+posts are kept and never sent, and it should still offer its features some other way until its
+users have an engine that hosts pages. Wire details are in [`PROTOCOL.md`](PROTOCOL.md#plugin-page).
+
+**Deprecated: the read-only view.** `PluginView` (SDK 2.9.0: a watched `view-data.json`, delivered to
+the page with a raw `postMessage` and no way back) is superseded by the page contract and removed in a
+later major release. No current engine reads `view-data.json`. To move, keep the `view/` folder,
+replace `PluginView.WriteData(path, data)` with `PostToPageAsync` of the same data wrapped as
+`{ "type": "data", ... }`, and in the page replace the `message` listener with `ocrx.onMessage`.
+`PluginView` is not marked `[Obsolete]`, so existing plugins still build.
 
 ## 11. A settings window
 

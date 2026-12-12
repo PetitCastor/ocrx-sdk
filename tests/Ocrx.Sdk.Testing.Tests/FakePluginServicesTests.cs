@@ -7,6 +7,57 @@ namespace Ocrx.Sdk.Testing.Tests;
 public class FakePluginServicesTests
 {
     [Fact]
+    public async Task SendPageMessageAsync_DrivesThePlugin_AndRecordsWhatItSentBack()
+    {
+        var services = new FakePluginServices();
+        var plugin = new EchoPagePlugin();
+
+        await services.SendPageMessageAsync(plugin, """{"type":"ping"}""");
+        await services.SendPageMessageAsync(plugin, """{"type":"ping"}""");
+
+        Assert.Equal(
+            [
+                """{"type":"pong"}""", """{"type":"count","pings":1}""",
+                """{"type":"pong"}""", """{"type":"count","pings":2}""",
+            ],
+            services.SentToPage);
+    }
+
+    [Fact]
+    public async Task PageState_IsWhatALaterPageWouldGet_TheLatestPostOfEachType()
+    {
+        var services = new FakePluginServices();
+        var plugin = new EchoPagePlugin();
+
+        await services.SendPageMessageAsync(plugin, """{"type":"ping"}""");
+        await services.SendPageMessageAsync(plugin, """{"type":"ping"}""");
+
+        Assert.Equal(["""{"type":"count","pings":2}"""], services.PageState);
+    }
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData("")]
+    public async Task SendPageMessageAsync_RefusesAMessageNoPageCouldSend(string json)
+    {
+        var services = new FakePluginServices();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => services.SendPageMessageAsync(new EchoPagePlugin(), json));
+    }
+
+    [Fact]
+    public async Task PostAndSend_CheckTheMessageLikeTheHost()
+    {
+        var services = new FakePluginServices();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => services.PostToPageAsync("not json"));
+        await Assert.ThrowsAsync<ArgumentException>(() => services.SendToPageAsync("not json"));
+
+        Assert.Empty(services.SentToPage);
+        Assert.Empty(services.PageState);
+    }
+
+    [Fact]
     public void Emit_Records_WithoutPrinting()
     {
         var services = new FakePluginServices();

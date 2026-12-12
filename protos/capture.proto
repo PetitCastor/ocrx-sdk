@@ -75,6 +75,10 @@ message Hello {
   // The plugin can open its own settings window when asked (TrackResponse.open_settings). false —
   // what an old plugin sends — means the engine offers no Settings button for it.
   bool has_settings_window = 3;
+  // The plugin has a page: the view/ folder beside its executable, entry view/index.html. The engine
+  // shows it inside its own window and relays messages between it and the plugin (PageToPlugin,
+  // PluginToPage, PageOpened). false — what an old plugin sends — means no page and no relay.
+  bool has_page = 4;
 }
 
 // FULL replacement of the client's ROI set (idempotent; empty list = heartbeat-only client).
@@ -87,6 +91,7 @@ message TrackRequest {
     Hello hello = 1;
     RoiSetUpdate rois = 2;
     SettingsSpec settings = 3;  // DEPRECATED, see settings section: plugin projects its editable settings
+    PluginToPage plugin_to_page = 4;  // a message for the plugin's page; see page section
   }
 }
 
@@ -164,6 +169,8 @@ message TrackResponse {
     ApplySettings apply_settings = 3;  // DEPRECATED, see settings section: engine forwards user edits down
     StreamEnd stream_end = 4;  // engine has no more responses; client must half-close Track
     OpenSettings open_settings = 5;  // user clicked the plugin's Settings button; see OpenSettings
+    PageToPlugin page_to_plugin = 6;  // the plugin's page sent a message; see page section
+    PageOpened page_opened = 7;  // a page of the plugin finished loading; see page section
   }
 }
 
@@ -191,6 +198,43 @@ message HelloAck {
 
   bool replay_mode = 5;
 }
+
+// ---------- plugin page ----------
+//
+// A plugin that declares Hello.has_page supplies an HTML page (its view/ folder) that the engine shows
+// inside its own window, or in a pop-out window. The engine hosts the page and never draws plugin
+// content. The page and the plugin talk through the engine, which is an OPAQUE RELAY: it forwards the
+// json string of the two messages below byte for byte and never parses, inspects, rewrites or stores
+// it. Only the two ends — the page (through the SDK's ocrx-page.js bridge) and the plugin (through
+// Ocrx.Sdk) — know what a message means.
+//
+// json is one UTF-8 JSON text (any JSON value; the SDK's convention is an object with a string "type").
+// Its UTF-8 length is capped at Ocrx.Contracts.WireLimits.MaxPageMessageBytes (1 MiB) in both
+// directions: the SDK refuses to send a longer one, and the engine drops one over the cap rather than
+// forward it. The cap keeps one message well under gRPC's 4 MiB default, which applies to the whole
+// TrackResponse.
+//
+// Sent only for a plugin that declared Hello.has_page. All of this is additive: an old peer on either
+// side skips the unknown oneof arms (proto3), so no ProtocolVersion bump.
+
+// plugin -> engine -> page. The engine delivers it to every open instance of the plugin's page (inside
+// its window and in a pop-out alike) and drops it when none is open: it keeps no copy. A page that
+// opens later gets current state because the plugin re-sends it on PageOpened.
+message PluginToPage {
+  string json = 1;
+}
+
+// page -> engine -> plugin. A message the plugin's page posted.
+message PageToPlugin {
+  string json = 1;
+}
+
+// engine -> plugin. An instance of the plugin's page has loaded and is listening, so anything sent
+// before it is lost to it: the plugin re-sends its current state (the SDK replays the latest message of
+// each type it retained). Sent each time a page instance loads — first open, reload, pop-out — and once
+// right after the handshake if a page is already showing, which covers a plugin that restarts while
+// its page is open. Carries nothing.
+message PageOpened {}
 
 // ---------- plugin settings projection (DEPRECATED) ----------
 //

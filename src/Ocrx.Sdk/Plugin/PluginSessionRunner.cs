@@ -59,13 +59,23 @@ internal sealed class PluginSessionRunner
                     // Read per connect, not once: a plugin that moved its regions mid-run through
                     // IPluginServices.UpdateRoisAsync must resubscribe the moved set after a reconnect.
                     var rois = _plugin.Rois;
-                    await using var session = await _client.TrackAsync(_plugin.Name, rois, _plugin.HasSettingsWindow, ct);
+                    var hasPage = _plugin.HasPage;
+                    await using var session = await _client.TrackAsync(_plugin.Name, rois,
+                        _plugin.HasSettingsWindow, hasPage, ct);
 
                     // Route engine edits before consuming ticks, then install the live request-stream
                     // writer before invoking the awaited connection hook. A settings-capable plugin
                     // publishes its initial spec there, so the engine has it before the first tick.
                     session.ApplySettingsHandler = _dispatcher.ApplySettingsAsync;
                     session.OpenSettingsHandler = _dispatcher.OpenSettings;
+                    session.PageToPluginHandler = _dispatcher.PageMessage;
+                    session.PageOpenedHandler = _dispatcher.PageOpened;
+
+                    // Only for a plugin that declared a page: one that did not keeps what it posts
+                    // (harmless, and a test double sees the same) but sends the engine nothing it
+                    // would have to drop.
+                    if (hasPage)
+                        _services.PostToPageHandler = (json, postCt) => session.PostToPageAsync(json, postCt);
                     _services.PublishSettingsHandler = (spec, publishCt) =>
                         session.PublishSettingsAsync(spec, publishCt);
                     _services.UpdateRoisHandler = (updated, updateCt) =>

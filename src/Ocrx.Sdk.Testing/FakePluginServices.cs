@@ -13,6 +13,8 @@ public sealed class FakePluginServices : IPluginServices
 {
     private readonly List<string> _logs = [];
     private readonly List<string> _verboseLogs = [];
+    private readonly List<string> _sentToPage = [];
+    private readonly PageMessageStore _pageState = new();
 
     /// <summary>Every record a plugin under test handed to <see cref="Emit"/>, in order.</summary>
     public List<CaptureRecord> Emitted { get; } = [];
@@ -31,6 +33,42 @@ public sealed class FakePluginServices : IPluginServices
     /// <summary>Every ROI set a plugin under test pushed through <see cref="UpdateRoisAsync"/>, in
     /// order — for asserting it moved its regions.</summary>
     public List<IReadOnlyList<RoiSubscription>> UpdatedRois { get; } = [];
+
+    /// <summary>
+    /// Every message the plugin under test sent to its page, through
+    /// <see cref="PostToPageAsync"/> and <see cref="SendToPageAsync"/> alike, in order â€” what an open
+    /// page would have received.
+    /// </summary>
+    public IReadOnlyList<string> SentToPage
+    {
+        get { lock (_sentToPage) return _sentToPage.ToArray(); }
+    }
+
+    /// <summary>
+    /// What a page that opened now would be sent: the latest <see cref="PostToPageAsync"/> message of
+    /// each type, oldest first, exactly as the real host retains and replays them. One-shot
+    /// <see cref="SendToPageAsync"/> messages never appear here.
+    /// </summary>
+    public IReadOnlyList<string> PageState => _pageState.Snapshot();
+
+    /// <summary>
+    /// Delivers <paramref name="json"/> to <paramref name="plugin"/> as a message from its page, the
+    /// way the host does â€” through <see cref="IOcrxPlugin.OnPageMessage"/> with these services â€” and
+    /// completes when the plugin has handled it. Read the answer from <see cref="SentToPage"/> or
+    /// <see cref="PageState"/>.
+    /// </summary>
+    /// <remarks>
+    /// The json is checked as the relay would check it (one JSON text within
+    /// <see cref="PluginPage.MaxMessageBytes"/>), so a test cannot feed the plugin a message no page
+    /// could send. Unlike the host, a throw from the plugin reaches the test rather than being logged.
+    /// </remarks>
+    /// <exception cref="ArgumentException">Not one JSON text, or too long.</exception>
+    public Task SendPageMessageAsync(IOcrxPlugin plugin, string json, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(plugin);
+        PageMessageStore.Validate(json);
+        return plugin.OnPageMessage(json, this, ct);
+    }
 
     /// <summary>Every line written through <see cref="Log"/>.</summary>
     public IReadOnlyList<string> Logs => _logs;
@@ -92,6 +130,26 @@ public sealed class FakePluginServices : IPluginServices
     public Task UpdateRoisAsync(IReadOnlyList<RoiSubscription> rois, CancellationToken ct = default)
     {
         UpdatedRois.Add(rois);
+        return Task.CompletedTask;
+    }
+
+    public Task PostToPageAsync(string json, CancellationToken ct = default)
+    {
+        lock (_sentToPage)
+        {
+            _pageState.Retain(json);
+            _sentToPage.Add(json);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task SendToPageAsync(string json, CancellationToken ct = default)
+    {
+        PageMessageStore.Validate(json);
+        lock (_sentToPage)
+            _sentToPage.Add(json);
+
         return Task.CompletedTask;
     }
 

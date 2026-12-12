@@ -32,6 +32,24 @@ The builder produces a tick the way the engine would have sent it — through th
 mapping — so a tick that could never arrive on the wire cannot pass a test. It covers `.Text`,
 `.Detailed`, `.Pixels`, `.Errored`, plus `.Manual()`, `.FrameSeq(n)`, and `.At(instant)`.
 
+## Page messages
+
+For a plugin with a page (`IOcrxPlugin.HasPage`), `FakePluginServices` plays the page:
+
+```csharp
+var services = new FakePluginServices();
+
+await services.SendPageMessageAsync(plugin, """{"type":"ping"}""");
+
+Assert.Contains("""{"type":"pong"}""", services.SentToPage);   // everything an open page received
+Assert.Single(services.PageState);                              // what a page opening now would get
+```
+
+`SendPageMessageAsync` checks the message as the relay would (one JSON text, at most 1 MiB) and
+awaits the plugin's `OnPageMessage`. `SentToPage` records `PostToPageAsync` and `SendToPageAsync`
+alike, in order; `PageState` holds only the latest `PostToPageAsync` message of each `"type"`, exactly
+as the host retains and replays them.
+
 ## Parity test
 
 ```csharp

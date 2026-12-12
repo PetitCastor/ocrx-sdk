@@ -181,13 +181,23 @@ public sealed class CaptureClient : IDisposable
     /// <see cref="WaitForEngineAsync"/> — its connect timeout would fire mid-session and read as
     /// an unexplained engine disconnect.
     /// </param>
-    public async Task<TrackSession> TrackAsync(string clientName,
+    public Task<TrackSession> TrackAsync(string clientName,
         IReadOnlyList<RoiSubscription> rois, bool hasSettingsWindow, CancellationToken sessionCt)
+        => TrackAsync(clientName, rois, hasSettingsWindow, hasPage: false, sessionCt);
+
+    /// <summary>
+    /// The same handshake, also declaring whether the plugin has a page. Internal because the page
+    /// relay only works through the plugin host: the session's page handlers are wired by
+    /// <see cref="PluginSessionRunner"/>, so a direct client that declared a page would be sent
+    /// page messages it has no way to read.
+    /// </summary>
+    internal async Task<TrackSession> TrackAsync(string clientName,
+        IReadOnlyList<RoiSubscription> rois, bool hasSettingsWindow, bool hasPage, CancellationToken sessionCt)
     {
         var session = new TrackSession(_client.Track(cancellationToken: sessionCt));
         try
         {
-            await session.SendHelloAsync(clientName, ClientProtocolVersion, hasSettingsWindow);
+            await session.SendHelloAsync(clientName, ClientProtocolVersion, hasSettingsWindow, hasPage);
 
             // Before the ROI set rather than after: an engine that refuses the version faults the
             // stream, and subscribing into a stream already on its way down would report the
@@ -318,6 +328,20 @@ public sealed class TrackSession : IAsyncDisposable
     /// </summary>
     internal Action<CancellationToken>? OpenSettingsHandler { get; set; }
 
+    /// <summary>
+    /// Invoked with the <c>json</c> of each <c>PageToPlugin</c> the engine relays â€” a message the
+    /// plugin's page posted. Synchronous and expected to return at once: the host queues the message
+    /// and hands it to the plugin off the tick loop. Null drops the message, as for an older host.
+    /// </summary>
+    internal Action<string, CancellationToken>? PageToPluginHandler { get; set; }
+
+    /// <summary>
+    /// Invoked for each <c>PageOpened</c> â€” a page of this plugin loaded and needs current state.
+    /// Synchronous and expected to return at once, like <see cref="OpenSettingsHandler"/>. Null drops
+    /// the message.
+    /// </summary>
+    internal Action<CancellationToken>? PageOpenedHandler { get; set; }
+
     /// <summary>Ticks as they arrive. Completes normally when the server ends the stream
     /// (replay finished / engine shutdown); throws RpcException(Unavailable) if the pipe drops,
     /// and OperationCanceledException — not RpcException(Cancelled) — when either
@@ -340,6 +364,20 @@ public sealed class TrackSession : IAsyncDisposable
             if (response.MsgCase == TrackResponse.MsgOneofCase.OpenSettings)
             {
                 OpenSettingsHandler?.Invoke(ct);
+                continue;
+            }
+
+            // Page traffic rides the same stream and, like settings, is not a tick. Handed off
+            // rather than awaited, so a page cannot stall the ticks behind it.
+            if (response.MsgCase == TrackResponse.MsgOneofCase.PageToPlugin)
+            {
+                PageToPluginHandler?.Invoke(response.PageToPlugin.Json, ct);
+                continue;
+            }
+
+            if (response.MsgCase == TrackResponse.MsgOneofCase.PageOpened)
+            {
+                PageOpenedHandler?.Invoke(ct);
                 continue;
             }
 
@@ -402,7 +440,16 @@ public sealed class TrackSession : IAsyncDisposable
         return SendAsync(new TrackRequest { Rois = update }, ct);
     }
 
-    internal Task SendHelloAsync(string clientName, uint protocolVersion, bool hasSettingsWindow = false)
+    /// <summary>
+    /// Sends one message for the plugin's page up the request stream, through the same write gate
+    /// as every other request. The engine relays the json to the page without reading it. The
+    /// caller has already checked it (<see cref="PageMessageStore.Validate"/>).
+    /// </summary>
+    internal Task PostToPageAsync(string json, CancellationToken ct)
+        => SendAsync(new TrackRequest { PluginToPage = new PluginToPage { Json = json } }, ct);
+
+    internal Task SendHelloAsync(string clientName, uint protocolVersion, bool hasSettingsWindow = false,
+        bool hasPage = false)
         => SendAsync(new TrackRequest
         {
             Hello = new Hello
@@ -410,6 +457,7 @@ public sealed class TrackSession : IAsyncDisposable
                 ClientName = clientName,
                 ProtocolVersion = protocolVersion,
                 HasSettingsWindow = hasSettingsWindow,
+                HasPage = hasPage,
             },
         });
 

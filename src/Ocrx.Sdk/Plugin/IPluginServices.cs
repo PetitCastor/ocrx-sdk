@@ -108,6 +108,48 @@ public interface IPluginServices
     /// </remarks>
     Task RebuildOutputsAsync(PluginConfig config, CancellationToken ct = default) => Task.CompletedTask;
 
+    /// <summary>
+    /// Sends <paramref name="json"/> to the plugin's page, where <c>ocrx.onMessage</c> handlers
+    /// receive the parsed value, and keeps it as the page's current state of its type: the latest
+    /// message of each top-level <c>"type"</c> is sent again to every page that opens later (first
+    /// open, reload, pop-out, a page still open across a reconnect). Use it for state â€” the data the
+    /// page draws, the settings in effect.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The type is the string value of the top-level <c>"type"</c> property when the message is a
+    /// JSON object that has one; every other message shares one slot with the empty type. A new
+    /// message of a type replaces the old one, and replays come in the order their messages were last
+    /// sent. At most <see cref="PluginPage.MaxRetainedTypes"/> types are kept; a message of one more
+    /// type throws <see cref="InvalidOperationException"/>, since a type per item would hold every
+    /// item forever. One-shot replies belong in <see cref="SendToPageAsync"/>.
+    /// </para>
+    /// <para>
+    /// Safe from any thread. Best-effort like <see cref="PublishSettingsAsync"/>: with no page open,
+    /// or no live session, the message is kept and nothing is sent. The engine relays it without
+    /// reading it. A default no-op keeps older test doubles compiling.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="json"/> is not one JSON text, or is longer than
+    /// <see cref="PluginPage.MaxMessageBytes"/> in UTF-8.
+    /// </exception>
+    Task PostToPageAsync(string json, CancellationToken ct = default) => Task.CompletedTask;
+
+    /// <summary>
+    /// Sends <paramref name="json"/> to the plugin's page now, without keeping it: a page that opens
+    /// later never sees it. Use it for one-shot replies â€” the answer to a request the page just made.
+    /// </summary>
+    /// <remarks>
+    /// Same checks, ordering and best-effort delivery as <see cref="PostToPageAsync"/>; a message sent
+    /// while no page is open is lost. A default no-op keeps older test doubles compiling.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="json"/> is not one JSON text, or is longer than
+    /// <see cref="PluginPage.MaxMessageBytes"/> in UTF-8.
+    /// </exception>
+    Task SendToPageAsync(string json, CancellationToken ct = default) => Task.CompletedTask;
+
     /// <summary>What is on the other end, as of the current connect.</summary>
     EngineInfo Engine { get; }
 

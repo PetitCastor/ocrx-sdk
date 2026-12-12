@@ -14,6 +14,16 @@ namespace Ocrx.Sdk;
 /// are <c>view/index.html</c> (plus the files it references) beside the plugin's executable, and the
 /// data is <c>%LOCALAPPDATA%\OCRX\{pluginFolder}\view-data.json</c>. There is no channel back from the
 /// page to the plugin; the plugin writes, the engine watches and forwards, the page renders.
+/// <para>
+/// DEPRECATED in favour of the plugin page contract (<see cref="PluginPage"/>,
+/// <see cref="IOcrxPlugin.HasPage"/>, <see cref="IOcrxPlugin.OnPageMessage"/>,
+/// <see cref="IPluginServices.PostToPageAsync"/>): the page keeps its <c>view/</c> folder, but its data
+/// travels as messages over the engine pipe, in both directions, instead of through a watched file,
+/// and the page loads <c>ocrx-page.js</c> instead of listening for a raw <c>postMessage</c>. A plugin
+/// moves from <c>WriteData(path, data)</c> to <c>PostToPageAsync</c> of a JSON object with a
+/// <c>"type"</c>. No current engine reads <c>view-data.json</c>. Not marked <c>[Obsolete]</c>, so
+/// plugins that build with warnings as errors keep compiling; removed in a later major release.
+/// </para>
 /// </remarks>
 public static class PluginView
 {

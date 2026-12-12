@@ -97,6 +97,57 @@ They are deprecated by comment only: no `[deprecated = true]` and no `[Obsolete]
 generated `[Obsolete]` would break consumers that build with warnings as errors. See
 [`PLUGIN-SETTINGS.md`](PLUGIN-SETTINGS.md) for the legacy contract.
 
+## Plugin page
+
+A plugin can supply an HTML page, its `view/` folder (entry `view/index.html`) beside its executable,
+which the engine shows inside its own window or in a pop-out window. The engine hosts the page and
+never draws plugin content. Messages between the page and the plugin go through the engine as an
+**opaque relay**: it forwards each message's `json` string byte for byte and never parses, inspects,
+rewrites or stores it.
+
+| Direction | Message | Meaning |
+| --- | --- | --- |
+| Plugin to engine | `Hello.has_page = true` | The plugin has a page. `false` (what an older plugin sends) means no page and no relay. |
+| Plugin to engine | `TrackRequest.plugin_to_page` (`PluginToPage { string json }`) | A message for the page. The engine delivers it to every open instance of the plugin's page and drops it when none is open; it keeps no copy. |
+| Engine to plugin | `TrackResponse.page_to_plugin` (`PageToPlugin { string json }`) | A message the page posted. |
+| Engine to plugin | `TrackResponse.page_opened` (`PageOpened {}`) | A page instance loaded and is listening. Sent on every load (first open, reload, pop-out) and once right after the handshake if a page is already showing. The plugin re-sends its current state. |
+
+- **`json` is one UTF-8 JSON text**, at most `WireLimits.MaxPageMessageBytes` (1 MiB) in both
+  directions. The SDK refuses to send a longer one and checks that it is JSON; the engine drops one
+  over the cap instead of forwarding it. By convention it is an object with a string `"type"`.
+- **The engine sends page messages only to a plugin that declared the flag.** Everything here is
+  additive: an older plugin skips the unknown `oneof` arms, an older engine never sends them, and
+  `protocol_version` is unchanged.
+- **The SDK keeps the page's state, not the engine.** `IPluginServices.PostToPageAsync` retains the
+  latest message of each top-level `"type"`, and the host replays them, oldest first, on every
+  `PageOpened`; `SendToPageAsync` sends without retaining. Retained messages and live ones go through
+  one gate, so a replay never puts an older copy on the wire after a newer one.
+- **The SDK does not run page messages on the tick loop.** `TrackSession.Ticks` queues each
+  `PageToPlugin` and keeps reading; `IOcrxPlugin.OnPageMessage` receives them one at a time, in
+  order, on the thread pool. At most 256 wait; a further one is dropped and logged. `PageOpened`'s
+  replay runs on the thread pool too.
+
+### Page-side envelope
+
+Between the page and the engine, `ocrx-page.js` (shipped in the `Ocrx.Sdk` package, see
+[`PLUGIN-AUTHORING.md`](PLUGIN-AUTHORING.md#10-a-page-in-the-ocrx-window)) speaks one envelope: an
+object whose string `ocrx` names its kind. The bridge finds its host as WebView2's `chrome.webview`
+when the page has it (a pop-out window, or frames given WebView2's channel), and otherwise as the
+parent window of the frame it runs in, accepting only messages whose `source` is that parent. The page
+itself never sees the envelope.
+
+| Direction | Envelope | Engine's part |
+| --- | --- | --- |
+| Page to engine | `{ "ocrx": "ready" }` | Once per load, after the bridge listens. Send the theme, then `PageOpened` to the plugin. |
+| Page to engine | `{ "ocrx": "message", "json": "<text>" }` | Forward the `json` string as `PageToPlugin.json`, unread. |
+| Engine to page | `{ "ocrx": "message", "json": "<text>" }` | Built from `PluginToPage.json`, written as a JSON string. |
+| Engine to page | `{ "ocrx": "theme", "theme": "light" \| "dark" }` | The window's theme, on `ready` and whenever it changes. |
+
+`json` is a string inside the envelope precisely so that the engine reads the envelope, never the
+message: it unwraps one string and wraps another. The engine may also name the first theme in the page
+URL (`index.html?ocrx-theme=dark`), so the first paint is already right. The bridge ignores an
+envelope kind it does not know, as an older plugin ignores a new `oneof` arm.
+
 ## Version policy
 
 One unsigned integer, `Ocrx.Contracts/ProtocolVersion.cs` (`Current`, `Min`; both 1 today). It is

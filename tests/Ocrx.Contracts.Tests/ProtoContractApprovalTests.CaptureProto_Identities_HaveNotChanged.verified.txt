@@ -204,6 +204,16 @@
           "EnumType": null,
           "Label": "Singular",
           "Oneof": null
+        },
+        {
+          "FieldNumber": 4,
+          "Name": "has_page",
+          "JsonName": "hasPage",
+          "Type": "Bool",
+          "MessageType": null,
+          "EnumType": null,
+          "Label": "Singular",
+          "Oneof": null
         }
       ]
     },
@@ -251,6 +261,16 @@
           "JsonName": "settings",
           "Type": "Message",
           "MessageType": "capture.SettingsSpec",
+          "EnumType": null,
+          "Label": "Singular",
+          "Oneof": "msg"
+        },
+        {
+          "FieldNumber": 4,
+          "Name": "plugin_to_page",
+          "JsonName": "pluginToPage",
+          "Type": "Message",
+          "MessageType": "capture.PluginToPage",
           "EnumType": null,
           "Label": "Singular",
           "Oneof": "msg"
@@ -549,6 +569,26 @@
           "EnumType": null,
           "Label": "Singular",
           "Oneof": "msg"
+        },
+        {
+          "FieldNumber": 6,
+          "Name": "page_to_plugin",
+          "JsonName": "pageToPlugin",
+          "Type": "Message",
+          "MessageType": "capture.PageToPlugin",
+          "EnumType": null,
+          "Label": "Singular",
+          "Oneof": "msg"
+        },
+        {
+          "FieldNumber": 7,
+          "Name": "page_opened",
+          "JsonName": "pageOpened",
+          "Type": "Message",
+          "MessageType": "capture.PageOpened",
+          "EnumType": null,
+          "Label": "Singular",
+          "Oneof": "msg"
         }
       ]
     },
@@ -614,6 +654,40 @@
           "Oneof": null
         }
       ]
+    },
+    {
+      "FullName": "capture.PluginToPage",
+      "Fields": [
+        {
+          "FieldNumber": 1,
+          "Name": "json",
+          "JsonName": "json",
+          "Type": "String",
+          "MessageType": null,
+          "EnumType": null,
+          "Label": "Singular",
+          "Oneof": null
+        }
+      ]
+    },
+    {
+      "FullName": "capture.PageToPlugin",
+      "Fields": [
+        {
+          "FieldNumber": 1,
+          "Name": "json",
+          "JsonName": "json",
+          "Type": "String",
+          "MessageType": null,
+          "EnumType": null,
+          "Label": "Singular",
+          "Oneof": null
+        }
+      ]
+    },
+    {
+      "FullName": "capture.PageOpened",
+      "Fields": []
     },
     {
       "FullName": "capture.SettingsOption",
