@@ -38,6 +38,42 @@ public class PluginServicesPageTests
     }
 
     [Fact]
+    public async Task PostToPage_WithAnExplicitType_SendsTheJsonUnchanged_AndKeepsItUnderThatType()
+    {
+        var services = New(out _, out var sent);
+
+        await services.PostToPageAsync("data", """{"rows":[1]}""");
+        await services.PostToPageAsync("data", """{"rows":[2]}""");
+
+        Assert.Equal(["""{"rows":[1]}""", """{"rows":[2]}"""], sent);
+        Assert.Equal(["""{"rows":[2]}"""], services.PageState.Snapshot());
+    }
+
+    [Fact]
+    public async Task PostToPage_WithANullType_Throws_AndNothingIsSentOrKept()
+    {
+        var services = New(out _, out var sent);
+
+        await Assert.ThrowsAsync<ArgumentNullException>(() => services.PostToPageAsync(null!, "{}"));
+
+        Assert.Empty(sent);
+        Assert.Empty(services.PageState.Snapshot());
+    }
+
+    [Fact]
+    public async Task PostToPage_PastTheTypeLimit_Throws_OnEitherOverload_AndSendsNothingMore()
+    {
+        var services = New(out _, out var sent);
+        for (var i = 0; i < PluginPage.MaxRetainedTypes; i++)
+            await services.PostToPageAsync($"t{i}", "{}");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => services.PostToPageAsync("one-more", "{}"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => services.PostToPageAsync("""{"type":"another"}"""));
+
+        Assert.Equal(PluginPage.MaxRetainedTypes, sent.Count);
+    }
+
+    [Fact]
     public async Task SendToPage_SendsTheMessage_AndKeepsNothing()
     {
         var services = New(out _, out var sent);

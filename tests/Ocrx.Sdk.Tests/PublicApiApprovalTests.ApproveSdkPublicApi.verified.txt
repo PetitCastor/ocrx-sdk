@@ -119,6 +119,7 @@ namespace Ocrx.Sdk
         void Log(string message);
         void LogVerbose(string message);
         System.Threading.Tasks.Task PostToPageAsync(string json, System.Threading.CancellationToken ct = default);
+        System.Threading.Tasks.Task PostToPageAsync(string type, string json, System.Threading.CancellationToken ct = default);
         System.Threading.Tasks.Task PublishSettingsAsync(Ocrx.Sdk.SettingsSpec spec, System.Threading.CancellationToken ct = default);
         System.Threading.Tasks.Task<Ocrx.Contracts.OcrRegionResult?> ReadRoiAsync(Ocrx.Sdk.RoiSubscription roi, System.Threading.CancellationToken ct);
         System.Threading.Tasks.Task RebuildOutputsAsync(Ocrx.Sdk.PluginConfig config, System.Threading.CancellationToken ct = default);

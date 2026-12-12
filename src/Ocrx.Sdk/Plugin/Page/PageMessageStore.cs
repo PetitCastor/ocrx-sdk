@@ -53,15 +53,18 @@ internal sealed class PageMessageStore
 
     /// <summary>
     /// Validates <paramref name="json"/> and keeps it as the latest of its type, moving that type to
-    /// the end of the replay order.
+    /// the end of the replay order. The type is <paramref name="type"/> when given, else the one
+    /// <see cref="Validate"/> reads from the message; both name the same slots, so an explicit
+    /// <c>"data"</c> replaces a message whose own <c>"type"</c> is <c>"data"</c>.
     /// </summary>
     /// <exception cref="ArgumentException">See <see cref="Validate"/>.</exception>
     /// <exception cref="InvalidOperationException">
     /// A new type beyond <see cref="PluginPage.MaxRetainedTypes"/>.
     /// </exception>
-    public void Retain(string json)
+    public void Retain(string json, string? type = null)
     {
-        var type = Validate(json);
+        var sniffed = Validate(json);
+        type ??= sniffed;
 
         lock (_gate)
         {

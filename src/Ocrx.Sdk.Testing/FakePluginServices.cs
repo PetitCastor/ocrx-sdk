@@ -36,7 +36,8 @@ public sealed class FakePluginServices : IPluginServices
 
     /// <summary>
     /// Every message the plugin under test sent to its page, through
-    /// <see cref="PostToPageAsync"/> and <see cref="SendToPageAsync"/> alike, in order — what an open
+    /// <see cref="PostToPageAsync(string, CancellationToken)"/> and <see cref="SendToPageAsync"/>
+    /// alike, in order — what an open
     /// page would have received.
     /// </summary>
     public IReadOnlyList<string> SentToPage
@@ -45,8 +46,9 @@ public sealed class FakePluginServices : IPluginServices
     }
 
     /// <summary>
-    /// What a page that opened now would be sent: the latest <see cref="PostToPageAsync"/> message of
-    /// each type, oldest first, exactly as the real host retains and replays them. One-shot
+    /// What a page that opened now would be sent: the latest message of each type posted through
+    /// either <c>PostToPageAsync</c> overload, oldest first, exactly as the real host retains and
+    /// replays them. One-shot
     /// <see cref="SendToPageAsync"/> messages never appear here.
     /// </summary>
     public IReadOnlyList<string> PageState => _pageState.Snapshot();
@@ -138,6 +140,18 @@ public sealed class FakePluginServices : IPluginServices
         lock (_sentToPage)
         {
             _pageState.Retain(json);
+            _sentToPage.Add(json);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task PostToPageAsync(string type, string json, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        lock (_sentToPage)
+        {
+            _pageState.Retain(json, type);
             _sentToPage.Add(json);
         }
 

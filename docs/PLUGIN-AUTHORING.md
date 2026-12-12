@@ -799,6 +799,12 @@ await ctx.Services.PostToPageAsync(ViewData(), ct);
   page still open when the plugin reconnects. The page therefore never asks for its data; it draws
   whatever arrives. Give every state message a `"type"`; messages without one share a single slot. At
   most 32 types are kept.
+- **No `"type"` in your JSON?** Name the type yourself: `PostToPageAsync("data", json)` keeps `json`
+  under `data` and sends it unchanged (the type is not added to it). Both overloads share the same
+  slots and the same 32-type limit (one more type throws `InvalidOperationException`), so
+  `PostToPageAsync("data", ...)` replaces an earlier message whose own `"type"` was `"data"`, and the
+  other way round. Type first, then JSON: swapped arguments throw unless the type happens to be valid
+  JSON itself.
 - **`SendToPageAsync` is for one-shot replies**, such as the answer to a request the page just made.
   It is not kept, so a page that opens later never sees it.
 - **Both check the message:** one JSON text, at most `PluginPage.MaxMessageBytes` (1 MiB) of UTF-8,

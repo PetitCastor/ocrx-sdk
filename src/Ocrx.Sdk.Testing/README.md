@@ -47,8 +47,9 @@ Assert.Single(services.PageState);                              // what a page o
 
 `SendPageMessageAsync` checks the message as the relay would (one JSON text, at most 1 MiB) and
 awaits the plugin's `OnPageMessage`. `SentToPage` records `PostToPageAsync` and `SendToPageAsync`
-alike, in order; `PageState` holds only the latest `PostToPageAsync` message of each `"type"`, exactly
-as the host retains and replays them.
+alike, in order; `PageState` holds only the latest `PostToPageAsync` message of each type (its
+`"type"`, or the one passed to `PostToPageAsync(type, json)`), exactly as the host retains and replays
+them.
 
 ## Parity test
 

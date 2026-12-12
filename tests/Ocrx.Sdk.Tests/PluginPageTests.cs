@@ -140,6 +140,7 @@ public class PluginPageTests
         IPluginServices services = new LegacyPluginServices();
 
         await services.PostToPageAsync("{}");
+        await services.PostToPageAsync("data", "{}");
         await services.SendToPageAsync("{}");
     }
 

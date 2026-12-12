@@ -106,7 +106,8 @@ public interface IOcrxPlugin
     /// Whether this plugin has a page: the <c>view/</c> folder beside its executable, entry
     /// <c>view/index.html</c> (<see cref="PluginPage"/>). Declared to the engine in the Hello; the
     /// engine then shows the page inside its window and relays messages between the page and
-    /// <see cref="OnPageMessage"/> / <see cref="IPluginServices.PostToPageAsync"/>. Read once per
+    /// <see cref="OnPageMessage"/> /
+    /// <see cref="IPluginServices.PostToPageAsync(string, CancellationToken)"/>. Read once per
     /// connect.
     /// </summary>
     /// <remarks>Defaults to false, so an existing plugin is unaffected.</remarks>
@@ -116,7 +117,8 @@ public interface IOcrxPlugin
     /// The plugin's page posted a message (<c>ocrx.post(value)</c> in <c>ocrx-page.js</c>).
     /// <paramref name="json"/> is the JSON text of that value, exactly as the page sent it: the
     /// engine relays it without reading it, so it is the user's input and the plugin validates it
-    /// before acting on it. Answer through <see cref="IPluginServices.PostToPageAsync"/> or
+    /// before acting on it. Answer through
+    /// <see cref="IPluginServices.PostToPageAsync(string, CancellationToken)"/> or
     /// <see cref="IPluginServices.SendToPageAsync"/>.
     /// </summary>
     /// <remarks>

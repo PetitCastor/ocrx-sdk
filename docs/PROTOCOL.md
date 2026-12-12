@@ -119,7 +119,8 @@ rewrites or stores it.
   additive: an older plugin skips the unknown `oneof` arms, an older engine never sends them, and
   `protocol_version` is unchanged.
 - **The SDK keeps the page's state, not the engine.** `IPluginServices.PostToPageAsync` retains the
-  latest message of each top-level `"type"`, and the host replays them, oldest first, on every
+  latest message of each type (its top-level `"type"`, or the type the plugin passes to the
+  `PostToPageAsync(type, json)` overload), and the host replays them, oldest first, on every
   `PageOpened`; `SendToPageAsync` sends without retaining. Retained messages and live ones go through
   one gate, so a replay never puts an older copy on the wire after a newer one.
 - **The SDK does not run page messages on the tick loop.** `TrackSession.Ticks` queues each

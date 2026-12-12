@@ -104,12 +104,22 @@ internal sealed class PluginServices : IPluginServices
     // page would end up showing the older state.
     private readonly SemaphoreSlim _pageGate = new(1, 1);
 
-    public async Task PostToPageAsync(string json, CancellationToken ct = default)
+    public Task PostToPageAsync(string json, CancellationToken ct = default)
+        => PostRetainedAsync(json, type: null, ct);
+
+    // async so that a null type faults the task, as every other argument failure here does.
+    public async Task PostToPageAsync(string type, string json, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        await PostRetainedAsync(json, type, ct);
+    }
+
+    private async Task PostRetainedAsync(string json, string? type, CancellationToken ct)
     {
         await _pageGate.WaitAsync(ct);
         try
         {
-            PageState.Retain(json);
+            PageState.Retain(json, type);
             await WriteToPageAsync(json, ct);
         }
         finally

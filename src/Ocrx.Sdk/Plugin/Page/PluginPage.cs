@@ -12,7 +12,8 @@ namespace Ocrx.Sdk;
 /// page inside its own window, or in a pop-out window, and relays messages both ways without reading
 /// them: the page posts with <c>ocrx.post</c> and the plugin receives
 /// <see cref="IOcrxPlugin.OnPageMessage"/>; the plugin answers with
-/// <see cref="IPluginServices.PostToPageAsync"/> or <see cref="IPluginServices.SendToPageAsync"/> and
+/// <see cref="IPluginServices.PostToPageAsync(string, CancellationToken)"/> or
+/// <see cref="IPluginServices.SendToPageAsync"/> and
 /// the page receives <c>ocrx.onMessage</c>. The <see cref="BridgeFile"/> script, which hides how the
 /// page is hosted, ships in the <c>Ocrx.Sdk</c> package and is copied to <c>view/</c> in the build
 /// output of every project that references the package directly.
@@ -39,7 +40,8 @@ public static class PluginPage
     public const int MaxMessageBytes = WireLimits.MaxPageMessageBytes;
 
     /// <summary>
-    /// Most message types <see cref="IPluginServices.PostToPageAsync"/> keeps for pages that open
+    /// Most message types <see cref="IPluginServices.PostToPageAsync(string, CancellationToken)"/>
+    /// keeps for pages that open
     /// later.
     /// </summary>
     public const int MaxRetainedTypes = 32;

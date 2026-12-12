@@ -28,6 +28,7 @@ namespace Ocrx.Sdk.Testing
         public void Log(string message) { }
         public void LogVerbose(string message) { }
         public System.Threading.Tasks.Task PostToPageAsync(string json, System.Threading.CancellationToken ct = default) { }
+        public System.Threading.Tasks.Task PostToPageAsync(string type, string json, System.Threading.CancellationToken ct = default) { }
         public System.Threading.Tasks.Task PublishSettingsAsync(Ocrx.Sdk.SettingsSpec spec, System.Threading.CancellationToken ct = default) { }
         public System.Threading.Tasks.Task<Ocrx.Contracts.OcrRegionResult?> ReadRoiAsync(Ocrx.Sdk.RoiSubscription roi, System.Threading.CancellationToken ct) { }
         public System.Threading.Tasks.Task RebuildOutputsAsync(Ocrx.Sdk.PluginConfig config, System.Threading.CancellationToken ct = default) { }

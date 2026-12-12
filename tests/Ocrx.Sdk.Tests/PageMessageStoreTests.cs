@@ -91,6 +91,64 @@ public class PageMessageStoreTests
     }
 
     [Fact]
+    public void Retain_WithAnExplicitType_KeepsTheMessageUnderIt_WhateverTheJsonSays()
+    {
+        var store = new PageMessageStore();
+
+        store.Retain("""{"rows":[1]}""", "data");
+        store.Retain("""{"rows":[2]}""", "data");
+        store.Retain("""{"type":"settings"}""", "other");
+
+        Assert.Equal(["""{"rows":[2]}""", """{"type":"settings"}"""], store.Snapshot());
+    }
+
+    [Fact]
+    public void ExplicitAndSniffedTypes_NameTheSameSlots()
+    {
+        var store = new PageMessageStore();
+
+        store.Retain("""{"type":"data","v":1}""");
+        store.Retain("""{"v":2}""", "data");
+        Assert.Equal(["""{"v":2}"""], store.Snapshot());
+
+        store.Retain("""{"type":"data","v":3}""");
+        Assert.Equal(["""{"type":"data","v":3}"""], store.Snapshot());
+    }
+
+    [Fact]
+    public void TheExplicitEmptyType_IsTheSlotUntypedMessagesShare()
+    {
+        var store = new PageMessageStore();
+
+        store.Retain("""{"no":"type"}""");
+        store.Retain("[1]", "");
+
+        Assert.Equal(["[1]"], store.Snapshot());
+    }
+
+    [Fact]
+    public void ExplicitTypes_CountTowardsTheSameLimit()
+    {
+        var store = new PageMessageStore();
+        for (var i = 0; i < PluginPage.MaxRetainedTypes - 1; i++)
+            store.Retain("{}", $"t{i}");
+        store.Retain("""{"type":"sniffed"}""");
+
+        Assert.Throws<InvalidOperationException>(() => store.Retain("{}", "explicit-one-more"));
+        Assert.Throws<InvalidOperationException>(() => store.Retain("""{"type":"sniffed-one-more"}"""));
+    }
+
+    [Fact]
+    public void Retain_WithAnExplicitType_StillValidatesTheJson()
+    {
+        var store = new PageMessageStore();
+
+        Assert.Throws<ArgumentException>(() => store.Retain("{", "data"));
+
+        Assert.Empty(store.Snapshot());
+    }
+
+    [Fact]
     public void Retain_OfAnInvalidMessage_KeepsNothing()
     {
         var store = new PageMessageStore();

@@ -17,7 +17,8 @@ namespace Ocrx.Sdk;
 /// <para>
 /// DEPRECATED in favour of the plugin page contract (<see cref="PluginPage"/>,
 /// <see cref="IOcrxPlugin.HasPage"/>, <see cref="IOcrxPlugin.OnPageMessage"/>,
-/// <see cref="IPluginServices.PostToPageAsync"/>): the page keeps its <c>view/</c> folder, but its data
+/// <see cref="IPluginServices.PostToPageAsync(string, CancellationToken)"/>): the page keeps its
+/// <c>view/</c> folder, but its data
 /// travels as messages over the engine pipe, in both directions, instead of through a watched file,
 /// and the page loads <c>ocrx-page.js</c> instead of listening for a raw <c>postMessage</c>. A plugin
 /// moves from <c>WriteData(path, data)</c> to <c>PostToPageAsync</c> of a JSON object with a

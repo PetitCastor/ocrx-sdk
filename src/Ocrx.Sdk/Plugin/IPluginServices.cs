@@ -137,11 +137,38 @@ public interface IPluginServices
     Task PostToPageAsync(string json, CancellationToken ct = default) => Task.CompletedTask;
 
     /// <summary>
+    /// <see cref="PostToPageAsync(string, CancellationToken)"/> with the message's type given
+    /// explicitly, for a plugin whose messages carry no top-level <c>"type"</c> (or should be kept
+    /// under another one). The message is sent and kept exactly the same way; only the slot it
+    /// replaces comes from <paramref name="type"/> instead of from the JSON.
+    /// </summary>
+    /// <remarks>
+    /// Both overloads share the same slots and the same <see cref="PluginPage.MaxRetainedTypes"/>
+    /// limit: <c>PostToPageAsync("data", json)</c> replaces a message posted earlier whose own
+    /// <c>"type"</c> was <c>"data"</c>, and vice versa. The empty type is the slot untyped messages
+    /// share. The page receives <paramref name="json"/> unchanged; the type is never added to it, so
+    /// a message kept under <c>"a"</c> whose own JSON says <c>"type":"b"</c> stays in slot
+    /// <c>"a"</c>, and a later plain post of a <c>"b"</c> message takes a second slot. Type first,
+    /// then JSON: swapped arguments throw unless the type happens to be valid JSON itself. A
+    /// default no-op keeps older test doubles compiling.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="type"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// A new type beyond <see cref="PluginPage.MaxRetainedTypes"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="json"/> is not one JSON text, or is longer than
+    /// <see cref="PluginPage.MaxMessageBytes"/> in UTF-8.
+    /// </exception>
+    Task PostToPageAsync(string type, string json, CancellationToken ct = default) => Task.CompletedTask;
+
+    /// <summary>
     /// Sends <paramref name="json"/> to the plugin's page now, without keeping it: a page that opens
     /// later never sees it. Use it for one-shot replies — the answer to a request the page just made.
     /// </summary>
     /// <remarks>
-    /// Same checks, ordering and best-effort delivery as <see cref="PostToPageAsync"/>; a message sent
+    /// Same checks, ordering and best-effort delivery as
+    /// <see cref="PostToPageAsync(string, CancellationToken)"/>; a message sent
     /// while no page is open is lost. A default no-op keeps older test doubles compiling.
     /// </remarks>
     /// <exception cref="ArgumentException">

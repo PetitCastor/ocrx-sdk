@@ -46,6 +46,29 @@ public class FakePluginServicesTests
     }
 
     [Fact]
+    public async Task PostToPageAsync_WithAnExplicitType_IsRecorded_AndKeptUnderThatType()
+    {
+        var services = new FakePluginServices();
+
+        await services.PostToPageAsync("data", """{"rows":[1]}""");
+        await services.PostToPageAsync("""{"type":"data","rows":[2]}""");
+
+        Assert.Equal(["""{"rows":[1]}""", """{"type":"data","rows":[2]}"""], services.SentToPage);
+        Assert.Equal(["""{"type":"data","rows":[2]}"""], services.PageState);
+    }
+
+    [Fact]
+    public async Task PostToPageAsync_WithANullType_Throws_AndRecordsNothing()
+    {
+        var services = new FakePluginServices();
+
+        await Assert.ThrowsAsync<ArgumentNullException>(() => services.PostToPageAsync(null!, "{}"));
+
+        Assert.Empty(services.SentToPage);
+        Assert.Empty(services.PageState);
+    }
+
+    [Fact]
     public async Task PostAndSend_CheckTheMessageLikeTheHost()
     {
         var services = new FakePluginServices();
