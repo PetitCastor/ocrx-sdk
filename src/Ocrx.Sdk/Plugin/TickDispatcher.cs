@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Ocrx.Sdk;
 
 /// <summary>
@@ -18,12 +20,15 @@ internal sealed class TickDispatcher
     private readonly IPluginOutput _output;
     private readonly FrameSequenceTracker _frameSequenceTracker = new();
     private readonly RoiFailureLatch _failures = new();
+    private readonly PageMessagePump _pageMessages;
 
     public TickDispatcher(IOcrxPlugin plugin, PluginServices services, IPluginOutput output)
     {
         _plugin = plugin;
         _services = services;
         _output = output;
+        _pageMessages = new PageMessagePump(DeliverPageMessageAsync,
+            message => _output.WriteLine($"[{DateTime.Now:HH:mm:ss.fff}] {_plugin.Name}: {message}"));
     }
 
     /// <summary>
@@ -159,6 +164,69 @@ internal sealed class TickDispatcher
         {
             _output.WriteLine(
                 $"[{DateTime.Now:HH:mm:ss.fff}] {_plugin.Name}: opening settings failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Queues a message the plugin's page sent and returns at once; the plugin gets it through
+    /// <see cref="IOcrxPlugin.OnPageMessage"/>, in order, off the tick loop.
+    /// </summary>
+    /// <remarks>
+    /// The engine drops a message over the cap, so one arriving here is a peer bug; it is dropped
+    /// rather than handed to a plugin that was promised the limit.
+    /// </remarks>
+    public void PageMessage(string json, CancellationToken ct)
+    {
+        if (Encoding.UTF8.GetByteCount(json) > PluginPage.MaxMessageBytes)
+        {
+            _output.WriteLine(
+                $"[{DateTime.Now:HH:mm:ss.fff}] {_plugin.Name}: dropped a page message over {PluginPage.MaxMessageBytes} bytes");
+            return;
+        }
+
+        _pageMessages.Enqueue(json, ct);
+    }
+
+    /// <summary>
+    /// A page of the plugin opened: send it the retained state, off the tick loop and without
+    /// awaiting it, for the same reason as <see cref="OpenSettings"/>.
+    /// </summary>
+    public void PageOpened(CancellationToken ct)
+        => _ = Task.Run(() => ReplayPageCoreAsync(ct), CancellationToken.None);
+
+    private async Task DeliverPageMessageAsync(string json, CancellationToken ct)
+    {
+        try
+        {
+            await _plugin.OnPageMessage(json, _services, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // The run is ending; the message has nowhere left to go, which is not a failure.
+            return;
+        }
+        catch (Exception ex)
+        {
+            _output.WriteLine(
+                $"[{DateTime.Now:HH:mm:ss.fff}] {_plugin.Name}: page message failed: {ex.Message}");
+        }
+    }
+
+    private async Task ReplayPageCoreAsync(CancellationToken ct)
+    {
+        try
+        {
+            await _services.ReplayPageAsync(ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // The run is ending; there is no page left to bring up to date.
+            return;
+        }
+        catch (Exception ex)
+        {
+            _output.WriteLine(
+                $"[{DateTime.Now:HH:mm:ss.fff}] {_plugin.Name}: sending the page its state failed: {ex.Message}");
         }
     }
 

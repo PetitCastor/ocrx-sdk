@@ -28,6 +28,18 @@
     <None Update="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
+  <!-- The plugin page bridge (PluginPage.BridgeFile). Shipped as a content file so it lands in
+       view/ of the build and publish output of every project that references this package
+       directly, next to the plugin's own view/index.html; the page loads it with a relative
+       <script src="ocrx-page.js">. Not copied to this library's own output. A plugin with no page
+       gets the file too: it is small, inert, and the engine decides whether a plugin has a page from
+       IOcrxPlugin.HasPage, never from the folder. -->
+  <ItemGroup>
+    <None Update="Plugin\Page\ocrx-page.js" Pack="true"
+          PackagePath="contentFiles\any\any\view\ocrx-page.js"
+          PackageBuildAction="None" PackageCopyToOutput="true" PackageFlatten="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Ocrx.Contracts\Ocrx.Contracts.csproj" />
   </ItemGroup>

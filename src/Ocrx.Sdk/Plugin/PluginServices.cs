@@ -88,6 +88,96 @@ internal sealed class PluginServices : IPluginServices
     /// </summary>
     internal Func<PluginConfig, CancellationToken, Task>? RebuildOutputsHandler { get; set; }
 
+    /// <summary>
+    /// The current session's page writer, installed by the host after each handshake of a plugin
+    /// that declared <see cref="IOcrxPlugin.HasPage"/>, and never for one that did not — so a plugin
+    /// with no page keeps what it posts and sends nothing. Always the live
+    /// <see cref="TrackSession.PostToPageAsync"/> in production.
+    /// </summary>
+    internal Func<string, CancellationToken, Task>? PostToPageHandler { get; set; }
+
+    /// <summary>The page's current state, per message type, for pages that open later.</summary>
+    internal PageMessageStore PageState { get; } = new();
+
+    // Orders page writes against a replay. Without it, a replay that snapshotted the store just before
+    // a newer message of the same type could put the stale copy on the wire after the new one, and the
+    // page would end up showing the older state.
+    private readonly SemaphoreSlim _pageGate = new(1, 1);
+
+    public Task PostToPageAsync(string json, CancellationToken ct = default)
+        => PostRetainedAsync(json, type: null, ct);
+
+    // async so that a null type faults the task, as every other argument failure here does.
+    public async Task PostToPageAsync(string type, string json, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        await PostRetainedAsync(json, type, ct);
+    }
+
+    private async Task PostRetainedAsync(string json, string? type, CancellationToken ct)
+    {
+        await _pageGate.WaitAsync(ct);
+        try
+        {
+            PageState.Retain(json, type);
+            await WriteToPageAsync(json, ct);
+        }
+        finally
+        {
+            _pageGate.Release();
+        }
+    }
+
+    public async Task SendToPageAsync(string json, CancellationToken ct = default)
+    {
+        PageMessageStore.Validate(json);
+
+        await _pageGate.WaitAsync(ct);
+        try
+        {
+            await WriteToPageAsync(json, ct);
+        }
+        finally
+        {
+            _pageGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Sends every retained message again, oldest first — a page has just opened and saw none of
+    /// them. Called by the host on <c>PageOpened</c>.
+    /// </summary>
+    internal async Task ReplayPageAsync(CancellationToken ct)
+    {
+        await _pageGate.WaitAsync(ct);
+        try
+        {
+            foreach (var json in PageState.Snapshot())
+                await WriteToPageAsync(json, ct);
+        }
+        finally
+        {
+            _pageGate.Release();
+        }
+    }
+
+    private async Task WriteToPageAsync(string json, CancellationToken ct)
+    {
+        if (PostToPageHandler is not { } post)
+            return;
+
+        try
+        {
+            await post(json, ct);
+        }
+        catch (Exception ex) when (IsSessionGone(ex, ct))
+        {
+            // The session ended under the write. The message is retained if it was posted, and the
+            // engine sends PageOpened after the next handshake if the page is still showing.
+            LogVerbose($"page message skipped — no live session: {ex.Message}");
+        }
+    }
+
     public async Task PublishSettingsAsync(SettingsSpec spec, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(spec);

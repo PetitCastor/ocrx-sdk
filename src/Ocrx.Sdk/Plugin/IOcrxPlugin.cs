@@ -103,6 +103,39 @@ public interface IOcrxPlugin
     Task OnOpenSettings(IPluginServices services, CancellationToken ct) => Task.CompletedTask;
 
     /// <summary>
+    /// Whether this plugin has a page: the <c>view/</c> folder beside its executable, entry
+    /// <c>view/index.html</c> (<see cref="PluginPage"/>). Declared to the engine in the Hello; the
+    /// engine then shows the page inside its window and relays messages between the page and
+    /// <see cref="OnPageMessage"/> /
+    /// <see cref="IPluginServices.PostToPageAsync(string, CancellationToken)"/>. Read once per
+    /// connect.
+    /// </summary>
+    /// <remarks>Defaults to false, so an existing plugin is unaffected.</remarks>
+    bool HasPage => false;
+
+    /// <summary>
+    /// The plugin's page posted a message (<c>ocrx.post(value)</c> in <c>ocrx-page.js</c>).
+    /// <paramref name="json"/> is the JSON text of that value, exactly as the page sent it: the
+    /// engine relays it without reading it, so it is the user's input and the plugin validates it
+    /// before acting on it. Answer through
+    /// <see cref="IPluginServices.PostToPageAsync(string, CancellationToken)"/> or
+    /// <see cref="IPluginServices.SendToPageAsync"/>.
+    /// </summary>
+    /// <remarks>
+    /// Only sent to a plugin whose <see cref="HasPage"/> is true. Not run on the tick loop: the host
+    /// queues page messages and hands them over one at a time, in the order the page sent them, on
+    /// the thread pool. So two page messages never overlap each other, but one can overlap
+    /// <see cref="OnTickAsync"/>: state shared with the tick needs a lock or a hand-off. A message
+    /// that arrives while 256 are still waiting is dropped and logged. Throwing is logged, not fatal.
+    /// Defaults to a no-op.
+    /// <para>
+    /// The json is at most <see cref="PluginPage.MaxMessageBytes"/> long in UTF-8; the host drops a
+    /// longer one before it gets here.
+    /// </para>
+    /// </remarks>
+    Task OnPageMessage(string json, IPluginServices services, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>
     /// Called after the host has opened a Track session and installed it on <paramref name="services"/>.
     /// A settings-capable plugin publishes its initial <see cref="SettingsSpec"/> here, before the
     /// host begins consuming ticks, then re-publishes through <see cref="OnApplySettings"/> whenever

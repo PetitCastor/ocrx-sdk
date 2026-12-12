@@ -42,18 +42,21 @@ internal sealed class StubPlugin : IOcrxPlugin
     private readonly Func<ApplySettings, IPluginServices, CancellationToken, Task>? _onApply;
     private readonly Func<IPluginServices, CancellationToken, Task>? _onConnected;
     private readonly Func<IPluginServices, CancellationToken, Task>? _onOpenSettings;
+    private readonly Func<string, IPluginServices, CancellationToken, Task>? _onPageMessage;
 
     public StubPlugin(Func<TickContext, CancellationToken, Task>? onTick = null,
         RoiErrorPolicy errorPolicy = RoiErrorPolicy.PassThrough,
         Func<ApplySettings, IPluginServices, CancellationToken, Task>? onApply = null,
         Func<IPluginServices, CancellationToken, Task>? onConnected = null,
-        Func<IPluginServices, CancellationToken, Task>? onOpenSettings = null)
+        Func<IPluginServices, CancellationToken, Task>? onOpenSettings = null,
+        Func<string, IPluginServices, CancellationToken, Task>? onPageMessage = null)
     {
         _onTick = onTick;
         ErrorPolicy = errorPolicy;
         _onApply = onApply;
         _onConnected = onConnected;
         _onOpenSettings = onOpenSettings;
+        _onPageMessage = onPageMessage;
     }
 
     public string Name { get; init; } = "stub";
@@ -96,6 +99,11 @@ internal sealed class StubPlugin : IOcrxPlugin
 
     public Task OnOpenSettings(IPluginServices services, CancellationToken ct)
         => _onOpenSettings?.Invoke(services, ct) ?? Task.CompletedTask;
+
+    public bool HasPage { get; init; }
+
+    public Task OnPageMessage(string json, IPluginServices services, CancellationToken ct)
+        => _onPageMessage?.Invoke(json, services, ct) ?? Task.CompletedTask;
 
     public Task OnConnectedAsync(IPluginServices services, CancellationToken ct)
         => _onConnected?.Invoke(services, ct) ?? Task.CompletedTask;

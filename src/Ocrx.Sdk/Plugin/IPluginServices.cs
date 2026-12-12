@@ -108,6 +108,75 @@ public interface IPluginServices
     /// </remarks>
     Task RebuildOutputsAsync(PluginConfig config, CancellationToken ct = default) => Task.CompletedTask;
 
+    /// <summary>
+    /// Sends <paramref name="json"/> to the plugin's page, where <c>ocrx.onMessage</c> handlers
+    /// receive the parsed value, and keeps it as the page's current state of its type: the latest
+    /// message of each top-level <c>"type"</c> is sent again to every page that opens later (first
+    /// open, reload, pop-out, a page still open across a reconnect). Use it for state — the data the
+    /// page draws, the settings in effect.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The type is the string value of the top-level <c>"type"</c> property when the message is a
+    /// JSON object that has one; every other message shares one slot with the empty type. A new
+    /// message of a type replaces the old one, and replays come in the order their messages were last
+    /// sent. At most <see cref="PluginPage.MaxRetainedTypes"/> types are kept; a message of one more
+    /// type throws <see cref="InvalidOperationException"/>, since a type per item would hold every
+    /// item forever. One-shot replies belong in <see cref="SendToPageAsync"/>.
+    /// </para>
+    /// <para>
+    /// Safe from any thread. Best-effort like <see cref="PublishSettingsAsync"/>: with no page open,
+    /// or no live session, the message is kept and nothing is sent. The engine relays it without
+    /// reading it. A default no-op keeps older test doubles compiling.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="json"/> is not one JSON text, or is longer than
+    /// <see cref="PluginPage.MaxMessageBytes"/> in UTF-8.
+    /// </exception>
+    Task PostToPageAsync(string json, CancellationToken ct = default) => Task.CompletedTask;
+
+    /// <summary>
+    /// <see cref="PostToPageAsync(string, CancellationToken)"/> with the message's type given
+    /// explicitly, for a plugin whose messages carry no top-level <c>"type"</c> (or should be kept
+    /// under another one). The message is sent and kept exactly the same way; only the slot it
+    /// replaces comes from <paramref name="type"/> instead of from the JSON.
+    /// </summary>
+    /// <remarks>
+    /// Both overloads share the same slots and the same <see cref="PluginPage.MaxRetainedTypes"/>
+    /// limit: <c>PostToPageAsync("data", json)</c> replaces a message posted earlier whose own
+    /// <c>"type"</c> was <c>"data"</c>, and vice versa. The empty type is the slot untyped messages
+    /// share. The page receives <paramref name="json"/> unchanged; the type is never added to it, so
+    /// a message kept under <c>"a"</c> whose own JSON says <c>"type":"b"</c> stays in slot
+    /// <c>"a"</c>, and a later plain post of a <c>"b"</c> message takes a second slot. Type first,
+    /// then JSON: swapped arguments throw unless the type happens to be valid JSON itself. A
+    /// default no-op keeps older test doubles compiling.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="type"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// A new type beyond <see cref="PluginPage.MaxRetainedTypes"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="json"/> is not one JSON text, or is longer than
+    /// <see cref="PluginPage.MaxMessageBytes"/> in UTF-8.
+    /// </exception>
+    Task PostToPageAsync(string type, string json, CancellationToken ct = default) => Task.CompletedTask;
+
+    /// <summary>
+    /// Sends <paramref name="json"/> to the plugin's page now, without keeping it: a page that opens
+    /// later never sees it. Use it for one-shot replies — the answer to a request the page just made.
+    /// </summary>
+    /// <remarks>
+    /// Same checks, ordering and best-effort delivery as
+    /// <see cref="PostToPageAsync(string, CancellationToken)"/>; a message sent
+    /// while no page is open is lost. A default no-op keeps older test doubles compiling.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="json"/> is not one JSON text, or is longer than
+    /// <see cref="PluginPage.MaxMessageBytes"/> in UTF-8.
+    /// </exception>
+    Task SendToPageAsync(string json, CancellationToken ct = default) => Task.CompletedTask;
+
     /// <summary>What is on the other end, as of the current connect.</summary>
     EngineInfo Engine { get; }
 

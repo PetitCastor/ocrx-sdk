@@ -3,6 +3,11 @@ using System.Text.RegularExpressions;
 namespace Ocrx.Sdk.Testing;
 
 /// <summary>Assertions plugin test suites use to keep a shipped view declaration honest.</summary>
+/// <remarks>
+/// The checks hold for a plugin page (<see cref="PluginPage"/>) as they did for the deprecated
+/// read-only view: both ship <c>view/index.html</c>, and an engine-hosted page may load nothing from
+/// outside its own folder.
+/// </remarks>
 public static partial class PluginViewAssert
 {
     private static readonly string[] ScannedExtensions = [".html", ".htm", ".svg", ".css", ".js", ".mjs", ".json"];

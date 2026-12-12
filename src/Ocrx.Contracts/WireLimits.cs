@@ -20,6 +20,15 @@ public static class WireLimits
     public const int MaxPixelBytes = 256 * 1024;
 
     /// <summary>
+    /// Cap on the UTF-8 length of the <c>json</c> string of one <c>PluginToPage</c> or
+    /// <c>PageToPlugin</c> message (1 MiB), in both directions. The SDK refuses to send a longer
+    /// one and the engine drops one over the cap instead of forwarding it. Well under gRPC's 4 MiB
+    /// default receive limit, which applies to the whole TrackResponse; the same budget the
+    /// read-only view document had, which a plugin page's state was designed under.
+    /// </summary>
+    public const int MaxPageMessageBytes = 1024 * 1024;
+
+    /// <summary>
     /// Resolves a requested OCR scale to the one the engine will actually apply, before its own
     /// clamp to the OCR max dimension. Anything at or below zero (including the proto3 default
     /// and NaN) means "engine default".
