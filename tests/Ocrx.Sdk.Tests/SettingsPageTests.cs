@@ -290,6 +290,50 @@ public class SettingsPageTests
     }
 
     [Fact]
+    public async Task Handle_APublishDuringTheCallback_IsNotReplacedByTheOlderRefresh()
+    {
+        var rig = new Rig();
+        await rig.Page.PublishAsync(rig.Services);
+        rig.OnEdit = async _ =>
+        {
+            var older = rig.Fields;                          // the callback builds its answer...
+            rig.Fields = [new ToggleField("on", "On", false)];
+            await rig.Page.PublishAsync(rig.Services);       // ...while a tick publishes newer values
+            return SettingsResult.Refresh(older);
+        };
+
+        await rig.EditAsync("on", "false");
+
+        Assert.Null(ErrorOf(rig.LastSent()));
+        var kept = Assert.Single(rig.Services.PageState.Snapshot());
+        Assert.Single(JsonDocument.Parse(kept).RootElement.GetProperty("fields").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Handle_ARefreshThatCannotBeSerialised_IsAFailedEdit_NotAnEscapedException()
+    {
+        var rig = new Rig { OnEdit = _ => Task.FromResult(SettingsResult.Refresh([new SelectField("m", "M", "a", null!)])) };
+
+        Assert.True(await rig.EditAsync("on", "false"));
+
+        Assert.Equal("Field m: Options is null or holds a null.", ErrorOf(rig.LastSent()));
+    }
+
+    [Fact]
+    public async Task Handle_FieldsThatThrowWhenRead_AreAnswered_NotAnEscapedException()
+    {
+        var services = new PluginServices([], new RecordingOutput(), verbose: true, dumpFrame: null);
+        var sent = new List<string>();
+        services.PostToPageHandler = (json, _) => { sent.Add(json); return Task.CompletedTask; };
+        var page = new SettingsPage(() => throw new InvalidOperationException("Config not loaded."),
+            _ => Task.FromResult(SettingsResult.Fail("unused")));
+
+        Assert.True(await page.HandleAsync("""{"type":"ocrx.settings.edit","page":"p","seq":1,"field":"x","value":1}""", services));
+
+        Assert.Contains("Config not loaded.", Assert.Single(sent));
+    }
+
+    [Fact]
     public async Task Handle_APageIdTooLongToEcho_IsDropped_NotTruncated()
     {
         var rig = new Rig();

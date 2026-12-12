@@ -28,6 +28,19 @@
   var PREFIX = "ocrx.settings.";
   var ANSWER_TIMEOUT_MS = 10000;
   var mounted = [];
+  // The last fields the plugin sent, for a form mounted after they arrived (the bridge hands buffered
+  // messages only to the first handler, so a remount would otherwise wait forever).
+  var lastFields = null;
+  var listening = false;
+
+  function dispatch(message) {
+    if (!message || typeof message !== "object") return;
+    if (message.type === PREFIX + "fields" && Array.isArray(message.fields)) lastFields = message.fields;
+    var targets = mounted.slice();
+    for (var i = 0; i < targets.length; i++) {
+      try { targets[i].receive(message); } catch (error) { report(error); }
+    }
+  }
 
   function report(error) {
     if (root.console && typeof root.console.error === "function") root.console.error(error);
@@ -77,14 +90,16 @@
     if (!bridge || typeof bridge.onMessage !== "function") {
       throw new Error("ocrxSettings.mount: load ocrx-page.js before ocrx-settings.js.");
     }
-    for (var m = 0; m < mounted.length; m++) {
-      if (mounted[m].element === element) mounted[m].destroy();
+    var previous = mounted.slice();
+    for (var m = 0; m < previous.length; m++) {
+      if (previous[m].element === element) previous[m].destroy();
     }
 
     var doc = element.ownerDocument || root.document;
     var pageId = newPageId();
     var seq = 0;
-    var rows = {};          // id -> row: { field, input, error, read(), show(v), good }
+    var rows = Object.create(null);   // id -> row: { field, input, error, read(), show(v), normalize(v), good }
+    var structure = null;   // the shape of the fields drawn now, without their values
     var inFlight = null;    // { seq, id, value, refreshed, timer }
     var waiting = [];       // ids committed while an edit was in flight
     var destroyed = false;
@@ -110,18 +125,22 @@
     }
 
     function clearErrors() {
-      for (var id in rows) if (Object.prototype.hasOwnProperty.call(rows, id)) setError(rows[id], null);
+      for (var id in rows) setError(rows[id], null);
     }
 
-    // The fields whose control no longer matches the last accepted value, except the one in flight:
-    // re-sending it after a refresh would loop forever on a plugin that normalises the value.
+    // Whether a row holds a value the plugin has not accepted. The field in flight counts only once the
+    // user has changed it again: re-sending the value in flight after a refresh would loop forever on a
+    // plugin that normalises it, but a second change made while waiting must not be lost.
+    function isDirty(id, value) {
+      if (value === null || same(value, rows[id].good)) return false;
+      return !(inFlight && inFlight.id === id && same(value, inFlight.value));
+    }
+
     function unsent() {
-      var out = {};
+      var out = Object.create(null);
       for (var id in rows) {
-        if (!Object.prototype.hasOwnProperty.call(rows, id)) continue;
-        if (inFlight && inFlight.id === id) continue;
         var value = rows[id].read();
-        if (value !== null && !same(value, rows[id].good)) out[id] = value;
+        if (isDirty(id, value)) out[id] = value;
       }
       return out;
     }
@@ -140,7 +159,11 @@
         setError(row, row.field.kind === "int" ? "Enter a whole number." : "Enter a number.");
         return;
       }
-      if (same(value, row.good)) return;
+      if (same(value, row.good)) {
+        // A number box whose text clamps or rounds to the accepted value still shows what was typed.
+        if (row.field.kind === "int" || row.field.kind === "float") row.show(row.good);
+        return;
+      }
 
       seq += 1;
       inFlight = { seq: seq, id: id, value: value, refreshed: false, timer: null };
@@ -148,7 +171,7 @@
         var mine = inFlight;
         inFlight.timer = root.setTimeout(function () {
           if (inFlight !== mine) return;
-          finish({ error: "No answer from the plugin. Is it running?" });
+          finish({ error: "No answer from the plugin yet. The change may still apply once it answers." });
         }, ANSWER_TIMEOUT_MS);
       }
       try {
@@ -173,6 +196,7 @@
           // Applied: a refresh normally came first and set the accepted value; a plugin page speaking the
           // protocol by hand may answer without one.
           if (!flight.refreshed) row.good = flight.value;
+          // As the WinForms form did: every field shows its accepted value again, so no old message stays.
           clearErrors();
         }
       }
@@ -181,9 +205,10 @@
       for (var i = 0; i < queued.length; i++) commit(queued[i]);
     }
 
-    function commitDirty() {
+    // skip: an id not to send, the field the user is still in (its "change" sends it when they leave).
+    function commitDirty(skip) {
       var dirty = unsent();
-      for (var id in dirty) if (Object.prototype.hasOwnProperty.call(dirty, id)) commit(id);
+      for (var id in dirty) if (id !== skip) commit(id);
     }
 
     function addLabel(parent, text, forId) {
@@ -208,6 +233,7 @@
         input: select,
         read: function () { return select.value; },
         show: function (value) { select.value = value; },
+        normalize: function (value) { return String(value); },
         listen: function (fn) { select.addEventListener("change", fn); },
       };
     }
@@ -224,6 +250,7 @@
         input: check,
         read: function () { return check.checked === true; },
         show: function (value) { check.checked = value === true; },
+        normalize: function (value) { return value === true; },
         listen: function (fn) { check.addEventListener("change", fn); },
       };
     }
@@ -238,6 +265,7 @@
         input: text,
         read: function () { return String(text.value); },
         show: function (value) { text.value = value; },
+        normalize: function (value) { return String(value); },
         // "change" fires when the box loses focus or Enter is pressed, not on every keystroke.
         listen: function (fn) { text.addEventListener("change", fn); },
       };
@@ -273,14 +301,18 @@
         line.appendChild(output);
         box.appendChild(line);
         var position = function () { return Math.min(positions, Math.max(0, Math.round(Number(range.value)))); };
+        var positionOf = function (value) {
+          return Math.min(positions, Math.max(0, Math.round((Number(value) - low) / step)));
+        };
         return {
           input: range,
           read: function () { return valueAt(position()); },
           show: function (value) {
-            var at = Math.min(positions, Math.max(0, Math.round((Number(value) - low) / step)));
+            var at = positionOf(value);
             range.value = String(at);
             output.textContent = readout(valueAt(at));
           },
+          normalize: function (value) { return valueAt(positionOf(value)); },
           // "input" moves the readout while dragging; "change" is the value where the thumb is let go,
           // or each keyboard step.
           listen: function (fn) {
@@ -298,6 +330,11 @@
       if (low !== null) number.min = String(low);
       if (high !== null) number.max = String(high);
       box.appendChild(number);
+      var clamp = function (parsed) {
+        if (low !== null && parsed < low) parsed = low;
+        if (high !== null && parsed > high) parsed = high;
+        return typed(parsed);
+      };
       return {
         input: number,
         // null for a box that holds no number; the form then reverts it and says so.
@@ -306,11 +343,10 @@
           if (text === "") return null;
           var parsed = Number(text);
           if (!isFinite(parsed)) return null;
-          if (low !== null && parsed < low) parsed = low;
-          if (high !== null && parsed > high) parsed = high;
-          return typed(parsed);
+          return clamp(parsed);
         },
         show: function (value) { number.value = String(value); },
+        normalize: function (value) { return clamp(Number(value)); },
         listen: function (fn) { number.addEventListener("change", fn); },
       };
     }
@@ -343,6 +379,7 @@
         error: error,
         read: control.read,
         show: control.show,
+        normalize: control.normalize,
         good: null,
       };
       // What the control holds after showing the value: a slider rounds to its steps.
@@ -370,28 +407,57 @@
 
     function focusedId() {
       var active = doc.activeElement;
-      for (var id in rows) {
-        if (Object.prototype.hasOwnProperty.call(rows, id) && rows[id].input === active) return id;
-      }
+      for (var id in rows) if (rows[id].input === active) return id;
       return null;
+    }
+
+    // The fields without their values: when it is unchanged, a refresh updates the controls in place, so a
+    // slider being dragged, an open drop-down or a caret in a text box are not disturbed.
+    function shapeOf(fields) {
+      return JSON.stringify(fields, function (key, value) { return key === "value" && this.kind ? undefined : value; });
+    }
+
+    function updateInPlace(fields) {
+      for (var i = 0; i < fields.length; i++) {
+        var field = fields[i];
+        if (!field || typeof field !== "object") continue;
+        if (field.kind === "group") { updateInPlace(field.fields || []); continue; }
+        var row = rows[field.id];
+        if (!row) continue;
+        var current = row.read();
+        var dirty = isDirty(field.id, current);
+        row.field = field;
+        row.good = row.normalize(field.value);
+        if (!dirty && !same(current, row.good)) row.show(row.good);
+      }
     }
 
     function scroller() { return doc.scrollingElement || doc.documentElement || null; }
 
-    // Shows new fields, keeping the edits typed but not yet sent, which are then sent.
+    // Shows new fields, keeping the edits typed but not yet sent, which are then sent (but for the field
+    // the user is in, which goes when they leave it).
     function render(fields) {
-      var keep = unsent();
       var focused = focusedId();
+      var shape = shapeOf(fields);
+      if (shape === structure) {
+        updateInPlace(fields);
+        if (inFlight) inFlight.refreshed = true;
+        commitDirty(focused);
+        return;
+      }
+
+      var keep = unsent();
       var scrollBox = scroller();
       var scrolled = scrollBox ? scrollBox.scrollTop : 0;
 
       if (inFlight) inFlight.refreshed = true;
-      rows = {};
+      structure = shape;
+      rows = Object.create(null);
       clear(form);
       for (var i = 0; i < fields.length; i++) addField(form, fields[i]);
 
       for (var id in keep) {
-        if (!Object.prototype.hasOwnProperty.call(keep, id) || !rows[id]) continue;
+        if (!rows[id]) continue;
         // A field whose kind changed keeps the plugin's new value.
         if (typeof keep[id] !== typeof rows[id].good) continue;
         rows[id].show(keep[id]);
@@ -400,7 +466,7 @@
         rows[focused].input.focus({ preventScroll: true });
       }
       if (scrollBox) scrollBox.scrollTop = scrolled;
-      commitDirty();
+      commitDirty(focused);
     }
 
     function receive(message) {
@@ -413,20 +479,25 @@
       }
     }
 
-    var unsubscribe = bridge.onMessage(receive);
+    // One bridge handler for every form, registered on first mount and kept: the bridge replays its
+    // buffer only to the first handler, so the fields are cached in dispatch for later mounts.
+    if (!listening) {
+      listening = true;
+      bridge.onMessage(dispatch);
+    }
     // Leaving the page (a reload, a pop-out closed) fires no "change" on the box being typed in.
-    var onLeave = function () { commitDirty(); };
+    var onLeave = function () { commitDirty(null); };
     if (typeof root.addEventListener === "function") root.addEventListener("pagehide", onLeave);
 
     var controller = {
       element: element,
+      receive: receive,
       destroy: function () {
         if (destroyed) return;
         destroyed = true;
         if (inFlight && inFlight.timer !== null && typeof root.clearTimeout === "function") {
           root.clearTimeout(inFlight.timer);
         }
-        unsubscribe();
         if (typeof root.removeEventListener === "function") root.removeEventListener("pagehide", onLeave);
         clear(element);
         var index = mounted.indexOf(controller);
@@ -434,6 +505,7 @@
       },
     };
     mounted.push(controller);
+    if (lastFields) render(lastFields);
     return controller;
   }
 

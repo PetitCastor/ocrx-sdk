@@ -412,11 +412,89 @@ public class OcrxSettingsFormTests
         SendFields(engine, Sample);
 
         engine.Execute("change('Name', '  y  ');");
-        SendFields(engine, [.. Sample[..5], new GroupField("more", "More", [new StringField("name", "Name", "y")])]);
+        SendFields(engine, [.. Sample[..5], new GroupField("more", "More", [new StringField("name", "Name", "y"), new HelpField("help", "Some help")])]);
         engine.Execute("answer(null);");
 
         Assert.Equal("y", Text(engine, "control('Name').value"));
         Assert.Single(Edits(engine));
+    }
+
+    [Fact]
+    public void AChangeMadeWhileItsOwnEditIsInFlight_IsSentAfterTheAnswer()
+    {
+        var engine = Load();
+        SendFields(engine, Sample);
+
+        engine.Execute("change('Name', 'first'); change('Name', 'second');");
+        SendFields(engine, [.. Sample[..5], new GroupField("more", "More", [new StringField("name", "Name", "first"), new HelpField("help", "Some help")])]);
+        engine.Execute("answer(null);");
+
+        Assert.Equal("second", Text(engine, "control('Name').value"));
+        var edits = Edits(engine);
+        Assert.Equal(2, edits.Length);
+        Assert.Equal("second", edits[1].GetProperty("value").GetString());
+    }
+
+    [Fact]
+    public void ARefresh_OfTheSameShape_UpdatesTheControlsInPlace()
+    {
+        var engine = Load();
+        SendFields(engine, Sample);
+        engine.Execute("var before = control('Ratio');");
+
+        SendFields(engine, [.. Sample[..3], new FloatField("ratio", "Ratio", 0.8, Min: 0, Max: 1, Step: 0.1), .. Sample[4..]]);
+
+        Assert.Equal("true", Text(engine, "control('Ratio') === before"));
+        Assert.Equal("8", Text(engine, "control('Ratio').value"));
+        Assert.Empty(Edits(engine));
+    }
+
+    [Fact]
+    public void ARefresh_OfANewShape_RedrawsTheForm()
+    {
+        var engine = Load();
+        SendFields(engine, Sample);
+
+        SendFields(engine, [.. Sample, new ToggleField("extra", "Extra", true)]);
+
+        Assert.Equal("true", Text(engine, "control('Extra').checked"));
+    }
+
+    [Fact]
+    public void ARefresh_LeavesTheFieldTheUserIsTypingIn_UntilTheyLeaveIt()
+    {
+        var engine = Load();
+        SendFields(engine, Sample);
+        engine.Execute("control('Name').focus(); setValue('Name', 'half');");
+
+        SendFields(engine, Sample);
+
+        Assert.Equal("half", Text(engine, "control('Name').value"));
+        Assert.Empty(Edits(engine));
+    }
+
+    [Fact]
+    public void ANumberBox_WhoseTextClampsToTheAcceptedValue_ShowsThatValueAgain()
+    {
+        var engine = Load();
+        SendFields(engine, [new IntField("count", "Count", 0, Min: 0)]);
+
+        engine.Execute("change('Count', '-5');");
+
+        Assert.Equal("0", Text(engine, "control('Count').value"));
+        Assert.Empty(Edits(engine));
+    }
+
+    [Fact]
+    public void AFormMountedAgain_ShowsTheFieldsThatAlreadyArrived()
+    {
+        var engine = Load();
+        SendFields(engine, Sample);
+
+        engine.Execute("ocrxSettings.mount(target);");
+
+        Assert.Equal("1", Text(engine, "byClass('ocrx-settings').length"));
+        Assert.Equal("a", Text(engine, "control('Mode').value"));
     }
 
     [Fact]

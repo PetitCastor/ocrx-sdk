@@ -46,6 +46,10 @@ public sealed class SettingsPage
     private readonly SemaphoreSlim _posting = new(1, 1);
     private volatile IReadOnlyList<FormField>? _shown;
 
+    // Counts PublishAsync calls, so an edit can tell whether the plugin published newer values while its
+    // callback ran: the Refresh the callback built may then be older than what the page already shows.
+    private long _publishes;
+
     /// <param name="fields">
     /// What to draw, top to bottom; ids must be unique. Read on every <see cref="PublishAsync"/>, so it
     /// must return the plugin's current values. It must not block.
@@ -64,8 +68,8 @@ public sealed class SettingsPage
     /// Safe from any thread; with no page open the fields are kept for the next one.
     /// </summary>
     /// <exception cref="ArgumentException">
-    /// The fields cannot be drawn (duplicate or empty ids, nested groups, a step that is not positive, a
-    /// slider range that is not a whole number of steps, a number that is not finite), or their JSON is
+    /// The fields cannot be drawn (duplicate or empty ids, nested groups, null options, a step below
+    /// 0.000001, a slider range that is not a whole number of steps, a number that is not finite), or their JSON is
     /// longer than <see cref="PluginPage.MaxMessageBytes"/>.
     /// </exception>
     public async Task PublishAsync(IPluginServices services, CancellationToken ct = default)
@@ -74,6 +78,7 @@ public sealed class SettingsPage
         await _posting.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            Interlocked.Increment(ref _publishes);
             var fields = _fields();
             FormFields.Validate(fields);
             await PostAsync(services, fields, ct).ConfigureAwait(false);
@@ -94,7 +99,9 @@ public sealed class SettingsPage
     /// exist, the value must have the field's type, a select value must be one of its options and a number
     /// must be within <c>Min</c> and <c>Max</c>. A failing check is answered on the page without calling
     /// the plugin. A callback that throws, or answers with fields the form cannot draw, is answered as a
-    /// <see cref="SettingsResult.Fail"/> with the exception's message. Messages with the form's prefix
+    /// <see cref="SettingsResult.Fail"/> with the exception's message. When the plugin called
+    /// <see cref="PublishAsync"/> while the callback ran, the fields sent after a
+    /// <see cref="SettingsResult.Refresh"/> are read again, so an older list never replaces newer values. Messages with the form's prefix
     /// that this version does not know are swallowed (true), as a newer form's would be.
     /// </remarks>
     public async Task<bool> HandleAsync(string json, IPluginServices services, CancellationToken ct = default)
@@ -126,10 +133,10 @@ public sealed class SettingsPage
                 shown = _fields();
                 FormFields.Validate(shown);
             }
-            catch (ArgumentException ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 field = null;
-                return ex.Message;
+                return Message(ex);
             }
         }
 
@@ -141,6 +148,7 @@ public sealed class SettingsPage
     /// <summary>Runs the plugin's callback; null when the edit was applied, else the message to show.</summary>
     private async Task<string?> ApplyAsync(IPluginServices services, SettingsEdit edit, CancellationToken ct)
     {
+        var publishesBefore = Interlocked.Read(ref _publishes);
         SettingsResult? result;
         try
         {
@@ -149,31 +157,25 @@ public sealed class SettingsPage
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             // A plugin bug must not leave the page waiting; the user sees what went wrong next to the field.
-            return string.IsNullOrWhiteSpace(ex.Message) ? FallbackError : ex.Message;
+            return Message(ex);
         }
 
         if (result is null) return FallbackError;
         if (result.Error is { } message) return message;
 
-        var fields = result.Fields!;
-        try
-        {
-            FormFields.Validate(fields);
-        }
-        catch (ArgumentException ex)
-        {
-            // Checked before anything is sent: a form the page cannot draw is a failed edit.
-            return ex.Message;
-        }
-
         await _posting.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            // Read under the lock: a publish that ran during the callback may have sent newer values than
+            // the callback's Refresh, so the plugin's current fields win over that older list.
+            var fields = Interlocked.Read(ref _publishes) == publishesBefore ? result.Fields! : _fields();
+            FormFields.Validate(fields);
             await PostAsync(services, fields, ct).ConfigureAwait(false);
         }
-        catch (ArgumentException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return ex.Message;
+            // Checked before anything is sent: a form the page cannot draw, or cannot be sent, is a failed edit.
+            return Message(ex);
         }
         finally
         {
@@ -183,12 +185,23 @@ public sealed class SettingsPage
         return null;
     }
 
+    private static string Message(Exception ex) => string.IsNullOrWhiteSpace(ex.Message) ? FallbackError : ex.Message;
+
     private async Task PostAsync(IPluginServices services, IReadOnlyList<FormField> fields, CancellationToken ct)
     {
         var json = FormJson.Fields(fields);
-        await services.PostToPageAsync(json, ct).ConfigureAwait(false);
-        // After the post: fields too large to send were never shown, so edits keep being checked
-        // against the last fields the page actually has.
+        // Set first, so an edit to a field that just appeared is not refused while the post is under way,
+        // and put back if the post throws (too large to send), since the page never got these fields.
+        var previous = _shown;
         _shown = fields;
+        try
+        {
+            await services.PostToPageAsync(json, ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            _shown = previous;
+            throw;
+        }
     }
 }

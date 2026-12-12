@@ -7,6 +7,9 @@ namespace Ocrx.Sdk.Forms;
 /// </summary>
 internal static class FormFields
 {
+    /// <summary>The finest step the HTML form can place exactly (it rounds to six decimals).</summary>
+    internal const double MinStep = 1e-6;
+
     /// <exception cref="ArgumentException">The form cannot be drawn; the message says why.</exception>
     internal static void Validate(IReadOnlyList<FormField> fields)
     {
@@ -23,6 +26,7 @@ internal static class FormFields
                 throw new ArgumentException("A form field is null.");
             case GroupField group:
                 if (inGroup) throw new ArgumentException($"Group {group.Id}: groups do not nest.");
+                if (group.Fields is null) throw new ArgumentException($"Group {group.Id}: Fields is null.");
                 foreach (var child in group.Fields) ValidateField(child, ids, inGroup: true);
                 break;
             case HelpField:
@@ -39,7 +43,12 @@ internal static class FormFields
                     throw new ArgumentException($"Field {f.Id}: Value, Min and Max must be finite numbers.");
                 ValidateNumber(f.Id, f.Min, f.Max, f.Step);
                 break;
-            case SelectField or ToggleField or StringField:
+            case SelectField select:
+                NewId(ids, select.Id);
+                if (select.Options is null || select.Options.Any(o => o is null))
+                    throw new ArgumentException($"Field {select.Id}: Options is null or holds a null.");
+                break;
+            case ToggleField or StringField:
                 NewId(ids, field.Id);
                 break;
             default:
@@ -77,6 +86,8 @@ internal static class FormFields
     private static void ValidateNumber(string id, double? min, double? max, double step)
     {
         if (!(step > 0) || !double.IsFinite(step)) throw new ArgumentException($"Field {id}: Step must be above 0.");
+        // The form rounds slider positions to six decimals, so a finer step would land off the grid.
+        if (step < MinStep) throw new ArgumentException($"Field {id}: Step must be at least {MinStep}.");
         if (min is not { } low || max is not { } high) return;
 
         if (high <= low) throw new ArgumentException($"Field {id}: Max must be above Min.");

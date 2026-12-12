@@ -20,6 +20,11 @@ public class FormFieldsTests
         { "Field n: Max - Min must be a whole number of Steps.", [new FloatField("n", "N", 0, Min: 0, Max: 1, Step: 0.3)] },
         { "Field n: Value, Min and Max must be finite numbers.", [new FloatField("n", "N", double.NaN)] },
         { "Field n: Value, Min and Max must be finite numbers.", [new FloatField("n", "N", 0, Max: double.PositiveInfinity)] },
+        { "Field n: Step must be at least 1E-06.", [new FloatField("n", "N", 0, Step: 1e-7)] },
+        { "Field s: Options is null or holds a null.", [new SelectField("s", "S", "a", null!)] },
+        { "Field s: Options is null or holds a null.", [new SelectField("s", "S", "a", [null!])] },
+        { "Group g: Fields is null.", [new GroupField("g", "G", null!)] },
+        { "A form field is null.", [null!] },
     };
 
     [Theory]
