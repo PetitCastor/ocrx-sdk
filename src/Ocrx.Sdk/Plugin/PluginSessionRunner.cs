@@ -73,9 +73,12 @@ internal sealed class PluginSessionRunner
 
                     // Only for a plugin that declared a page: one that did not keeps what it posts
                     // (harmless, and a test double sees the same) but sends the engine nothing it
-                    // would have to drop.
+                    // would have to drop. Assigned on every connect, null included, so a plugin whose
+                    // HasPage changed across a reconnect never keeps writing to the old session.
                     if (hasPage)
                         _services.PostToPageHandler = (json, postCt) => session.PostToPageAsync(json, postCt);
+                    else
+                        _services.PostToPageHandler = null;
                     _services.PublishSettingsHandler = (spec, publishCt) =>
                         session.PublishSettingsAsync(spec, publishCt);
                     _services.UpdateRoisHandler = (updated, updateCt) =>

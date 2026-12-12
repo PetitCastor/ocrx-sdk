@@ -329,14 +329,14 @@ public sealed class TrackSession : IAsyncDisposable
     internal Action<CancellationToken>? OpenSettingsHandler { get; set; }
 
     /// <summary>
-    /// Invoked with the <c>json</c> of each <c>PageToPlugin</c> the engine relays â€” a message the
+    /// Invoked with the <c>json</c> of each <c>PageToPlugin</c> the engine relays — a message the
     /// plugin's page posted. Synchronous and expected to return at once: the host queues the message
     /// and hands it to the plugin off the tick loop. Null drops the message, as for an older host.
     /// </summary>
     internal Action<string, CancellationToken>? PageToPluginHandler { get; set; }
 
     /// <summary>
-    /// Invoked for each <c>PageOpened</c> â€” a page of this plugin loaded and needs current state.
+    /// Invoked for each <c>PageOpened</c> — a page of this plugin loaded and needs current state.
     /// Synchronous and expected to return at once, like <see cref="OpenSettingsHandler"/>. Null drops
     /// the message.
     /// </summary>

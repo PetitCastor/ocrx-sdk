@@ -88,6 +88,27 @@ public class PageMessagePumpTests
     }
 
     [Fact]
+    public async Task AThrowingDelivery_IsLogged_AndTheLoopKeepsDelivering()
+    {
+        var logs = new List<string>();
+        var next = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pump = new PageMessagePump((json, _) =>
+        {
+            if (json == "bad")
+                throw new InvalidOperationException("log is gone");
+            next.SetResult();
+            return Task.CompletedTask;
+        }, message => { lock (logs) logs.Add(message); });
+
+        pump.Enqueue("bad", CancellationToken.None);
+        pump.Enqueue("good", CancellationToken.None);
+        await next.Task.WaitAsync(Patience);
+
+        lock (logs)
+            Assert.Contains(logs, line => line.Contains("log is gone"));
+    }
+
+    [Fact]
     public async Task AMessageWhoseRunHasEnded_IsSkipped()
     {
         var delivered = new List<string>();

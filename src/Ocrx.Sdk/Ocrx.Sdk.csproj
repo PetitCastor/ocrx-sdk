@@ -37,7 +37,7 @@
   <ItemGroup>
     <None Update="Plugin\Page\ocrx-page.js" Pack="true"
           PackagePath="contentFiles\any\any\view\ocrx-page.js"
-          PackageCopyToOutput="true" PackageFlatten="false" />
+          PackageBuildAction="None" PackageCopyToOutput="true" PackageFlatten="false" />
   </ItemGroup>
 
   <ItemGroup>

@@ -72,7 +72,17 @@ internal sealed class PageMessagePump
                 if (message.Ct.IsCancellationRequested)
                     continue;
 
-                await _deliver(message.Json, message.Ct);
+                try
+                {
+                    await _deliver(message.Json, message.Ct);
+                }
+                catch (Exception ex)
+                {
+                    // _deliver already logs the plugin's own failures; this guards the loop itself
+                    // (a throwing log, say). Ending here would leave every later page message queued
+                    // behind a reader that is gone, for the rest of the process.
+                    _log($"page message delivery failed: {ex.Message}");
+                }
             }
         }
     }

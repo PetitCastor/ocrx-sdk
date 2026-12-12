@@ -749,8 +749,9 @@ PluginViewAssert.IsDeclaredAndSelfContained(installDirectory);
 ```
 
 **The bridge.** The `Ocrx.Sdk` package puts `ocrx-page.js` in `view/` of your build and publish
-output (reference `Ocrx.Sdk` directly, as the template does). Load it before your own scripts; it
-defines one global, `ocrx`, and the same page then works inside the OCRX window, in a pop-out, and
+output (reference `Ocrx.Sdk` directly, as the template does; a plugin with no page that does not want
+the file adds `ExcludeAssets="contentFiles"` to that `PackageReference`). Load it before your own
+scripts; it defines one global, `ocrx`, and the same page then works inside the OCRX window, in a pop-out, and
 opened on its own in a browser while you develop it:
 
 ```html
@@ -773,7 +774,7 @@ ocrx.onTheme((theme) => redrawChart(theme));
 | `ocrx.post(value)` | Sends any JSON-serialisable value to the plugin. Throws a `RangeError` over 1 MiB of UTF-8 JSON and a `TypeError` for a value with no JSON form. |
 | `ocrx.onMessage(fn)` | Calls `fn(value)` for each message from the plugin, in order. Messages that arrive before the first handler is registered are kept for it, so registering late loses nothing. Returns an unregister function. |
 | `ocrx.theme`, `ocrx.onTheme(fn)` | The theme of the window showing the page. Also set as `<html data-ocrx-theme>` and as the root `color-scheme`, so CSS can follow it with `[data-ocrx-theme="dark"]` or `light-dark()`. |
-| `ocrx.hosted` | `false` when the page was opened on its own: `post` is then a no-op and nothing arrives. |
+| `ocrx.hosted` | `false` when the page was opened on its own: `post` is then a no-op and nothing arrives. A page shown inside some other frame (an IDE preview, a test harness) still reports `true`. |
 
 **The plugin side.** The page's messages arrive in `OnPageMessage`; the plugin answers through its
 services:

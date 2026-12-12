@@ -112,7 +112,7 @@ public interface IPluginServices
     /// Sends <paramref name="json"/> to the plugin's page, where <c>ocrx.onMessage</c> handlers
     /// receive the parsed value, and keeps it as the page's current state of its type: the latest
     /// message of each top-level <c>"type"</c> is sent again to every page that opens later (first
-    /// open, reload, pop-out, a page still open across a reconnect). Use it for state â€” the data the
+    /// open, reload, pop-out, a page still open across a reconnect). Use it for state — the data the
     /// page draws, the settings in effect.
     /// </summary>
     /// <remarks>
@@ -138,7 +138,7 @@ public interface IPluginServices
 
     /// <summary>
     /// Sends <paramref name="json"/> to the plugin's page now, without keeping it: a page that opens
-    /// later never sees it. Use it for one-shot replies â€” the answer to a request the page just made.
+    /// later never sees it. Use it for one-shot replies — the answer to a request the page just made.
     /// </summary>
     /// <remarks>
     /// Same checks, ordering and best-effort delivery as <see cref="PostToPageAsync"/>; a message sent

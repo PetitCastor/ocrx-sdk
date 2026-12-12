@@ -36,7 +36,7 @@ public sealed class FakePluginServices : IPluginServices
 
     /// <summary>
     /// Every message the plugin under test sent to its page, through
-    /// <see cref="PostToPageAsync"/> and <see cref="SendToPageAsync"/> alike, in order â€” what an open
+    /// <see cref="PostToPageAsync"/> and <see cref="SendToPageAsync"/> alike, in order — what an open
     /// page would have received.
     /// </summary>
     public IReadOnlyList<string> SentToPage
@@ -53,7 +53,7 @@ public sealed class FakePluginServices : IPluginServices
 
     /// <summary>
     /// Delivers <paramref name="json"/> to <paramref name="plugin"/> as a message from its page, the
-    /// way the host does â€” through <see cref="IOcrxPlugin.OnPageMessage"/> with these services â€” and
+    /// way the host does — through <see cref="IOcrxPlugin.OnPageMessage"/> with these services — and
     /// completes when the plugin has handled it. Read the answer from <see cref="SentToPage"/> or
     /// <see cref="PageState"/>.
     /// </summary>

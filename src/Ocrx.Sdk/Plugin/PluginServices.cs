@@ -90,7 +90,7 @@ internal sealed class PluginServices : IPluginServices
 
     /// <summary>
     /// The current session's page writer, installed by the host after each handshake of a plugin
-    /// that declared <see cref="IOcrxPlugin.HasPage"/>, and never for one that did not â€” so a plugin
+    /// that declared <see cref="IOcrxPlugin.HasPage"/>, and never for one that did not — so a plugin
     /// with no page keeps what it posts and sends nothing. Always the live
     /// <see cref="TrackSession.PostToPageAsync"/> in production.
     /// </summary>
@@ -134,7 +134,7 @@ internal sealed class PluginServices : IPluginServices
     }
 
     /// <summary>
-    /// Sends every retained message again, oldest first â€” a page has just opened and saw none of
+    /// Sends every retained message again, oldest first — a page has just opened and saw none of
     /// them. Called by the host on <c>PageOpened</c>.
     /// </summary>
     internal async Task ReplayPageAsync(CancellationToken ct)
@@ -164,7 +164,7 @@ internal sealed class PluginServices : IPluginServices
         {
             // The session ended under the write. The message is retained if it was posted, and the
             // engine sends PageOpened after the next handshake if the page is still showing.
-            LogVerbose($"page message skipped â€” no live session: {ex.Message}");
+            LogVerbose($"page message skipped — no live session: {ex.Message}");
         }
     }
 

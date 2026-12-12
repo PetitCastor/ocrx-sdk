@@ -32,6 +32,10 @@
 (function (root) {
   "use strict";
 
+  // Loaded twice (a page that includes it twice, a dev-server hot reload): keep the first bridge.
+  // A second one would add a second listener and send "ready" again, replaying the plugin's state.
+  if (root.ocrx && root.ocrx.__ocrxBridge === true) return;
+
   var MAX_MESSAGE_BYTES = 1048576; // Ocrx.Contracts.WireLimits.MaxPageMessageBytes
   var THEME_PARAMETER = "ocrx-theme";
 
@@ -71,6 +75,8 @@
       };
     }
 
+    // Any frame counts as hosted here, so a page previewed inside some other frame (an IDE preview,
+    // a test harness) also reports hosted: its posts go to a parent that ignores them.
     if (root.parent && root.parent !== root) {
       var parent = root.parent;
       return {
@@ -186,6 +192,7 @@
   }
 
   var bridge = {
+    __ocrxBridge: true,
     maxMessageBytes: MAX_MESSAGE_BYTES,
     hosted: host.hosted,
 

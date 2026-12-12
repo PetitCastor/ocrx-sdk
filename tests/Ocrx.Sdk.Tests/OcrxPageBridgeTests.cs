@@ -94,6 +94,18 @@ public class OcrxPageBridgeTests
     }
 
     [Fact]
+    public void LoadingTwice_KeepsTheFirstBridge_AndSaysReadyOnce()
+    {
+        var engine = Load();
+        engine.Execute("var first = window.ocrx;");
+
+        engine.Execute(Bridge);
+
+        Assert.True(engine.Evaluate("window.ocrx === first").AsBoolean());
+        Assert.Single(Posted(engine));
+    }
+
+    [Fact]
     public void Post_SendsTheValueAsJsonText_ThatThePluginSideAccepts()
     {
         var engine = Load();
