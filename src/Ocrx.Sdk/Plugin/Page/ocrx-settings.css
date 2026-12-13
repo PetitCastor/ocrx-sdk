@@ -1,0 +1,138 @@
+/* ocrx-settings.css — styles for the SDK's settings form (ocrx-settings.js), shipped by Ocrx.Sdk.
+ *
+ * Follows the theme ocrx-page.js sets on <html data-ocrx-theme="light|dark">. Every colour and size is
+ * a custom property on .ocrx-settings, so a page that embeds the form can restyle it by overriding them
+ * on its own container. A page that is only the form adds class="ocrx-settings-page" to <body> for the
+ * window background, font and margins.
+ */
+.ocrx-settings,
+.ocrx-settings-page {
+  --ocrx-settings-back: #f8fafc;
+  --ocrx-settings-fore: #0f172a;
+  --ocrx-settings-muted: #64748b;
+  --ocrx-settings-border: #cbd5e1;
+  --ocrx-settings-input: #ffffff;
+  --ocrx-settings-accent: #2563eb;
+  --ocrx-settings-error: #b91c1c;
+  --ocrx-settings-gap: 14px;
+  --ocrx-settings-width: 440px;
+}
+
+[data-ocrx-theme="dark"] .ocrx-settings,
+[data-ocrx-theme="dark"] .ocrx-settings-page {
+  --ocrx-settings-back: #0f172a;
+  --ocrx-settings-fore: #e2e8f0;
+  --ocrx-settings-muted: #94a3b8;
+  --ocrx-settings-border: #334155;
+  --ocrx-settings-input: #1e293b;
+  --ocrx-settings-accent: #60a5fa;
+  --ocrx-settings-error: #f87171;
+}
+
+.ocrx-settings-page {
+  margin: 0;
+  padding: 16px;
+  background: var(--ocrx-settings-back);
+  color: var(--ocrx-settings-fore);
+  font: 14px/1.4 "Segoe UI", system-ui, sans-serif;
+}
+
+.ocrx-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ocrx-settings-gap);
+  max-width: var(--ocrx-settings-width);
+  color: var(--ocrx-settings-fore);
+}
+
+.ocrx-settings__status,
+.ocrx-settings__help,
+.ocrx-settings__description {
+  margin: 0;
+  color: var(--ocrx-settings-muted);
+}
+
+.ocrx-settings__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ocrx-settings__label {
+  font-weight: 600;
+}
+
+.ocrx-settings__input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--ocrx-settings-border);
+  border-radius: 4px;
+  background: var(--ocrx-settings-input);
+  color: var(--ocrx-settings-fore);
+  font: inherit;
+}
+
+.ocrx-settings__number {
+  width: 200px;
+}
+
+.ocrx-settings__input:focus-visible,
+.ocrx-settings__check:focus-visible,
+.ocrx-settings__range:focus-visible {
+  outline: 2px solid var(--ocrx-settings-accent);
+  outline-offset: 1px;
+}
+
+.ocrx-settings__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.ocrx-settings__check,
+.ocrx-settings__range {
+  accent-color: var(--ocrx-settings-accent);
+}
+
+.ocrx-settings__slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ocrx-settings__range {
+  flex: 1;
+  margin: 0;
+}
+
+.ocrx-settings__readout {
+  min-width: 4.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ocrx-settings__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ocrx-settings-gap);
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--ocrx-settings-border);
+  border-radius: 6px;
+}
+
+.ocrx-settings__legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.ocrx-settings__error {
+  margin: 0;
+  color: var(--ocrx-settings-error);
+}
+
+.ocrx-settings__error[hidden] {
+  display: none;
+}

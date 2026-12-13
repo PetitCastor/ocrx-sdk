@@ -9,7 +9,7 @@
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageId>Ocrx.Sdk.Window</PackageId>
-    <Description>Window host for Ocrx plugins: STA thread, close-to-hide, theme, icon and foreground activation for a plugin's own settings window.</Description>
+    <Description>Deprecated: use Ocrx.Sdk.Forms.SettingsPage and the HTML settings form in Ocrx.Sdk. Window host for Ocrx plugins: STA thread, close-to-hide, theme, icon and foreground activation for a plugin's own settings window.</Description>
     <PackageTags>star-citizen;screen-capture;window;plugin;sdk</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

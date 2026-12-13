@@ -19,7 +19,7 @@ and tested outside this repository against the real SDK — see [§8](#8-cold-st
 - [8. Cold-start checklist](#8-cold-start-checklist)
 - [9. Config, CLI, and compatibility](#9-config-cli-and-compatibility)
 - [10. A page in the OCRX window](#10-a-page-in-the-ocrx-window)
-- [11. A settings window](#11-a-settings-window)
+- [11. A settings page](#11-a-settings-page)
 - [Appendix: manual project setup](#appendix-manual-project-setup)
 
 ## 1. Prerequisites
@@ -839,31 +839,121 @@ replace `PluginView.WriteData(path, data)` with `PostToPageAsync` of the same da
 `{ "type": "data", ... }`, and in the page replace the `message` listener with `ocrx.onMessage`.
 `PluginView` is not marked `[Obsolete]`, so existing plugins still build.
 
-## 11. A settings window
+## 11. A settings page
 
-A plugin draws its own settings window, in the plugin's process, on its own UI thread. The engine shows a Settings button on
-the plugin's row and, when it is clicked, tells the plugin to open the window; it knows no field or
-value. Declare the window and open it:
+A plugin whose only UI is its settings uses the SDK's settings form as its page. It declares its fields
+in C#, and the `Ocrx.Sdk` package supplies the HTML, script and styles that draw them inside the OCRX
+window (and in a pop-out), in the window's light or dark theme. The form is built on the page contract
+of [§10](#10-a-page-in-the-ocrx-window), so everything there applies.
+
+**The page.** `ocrx-settings.js` and `ocrx-settings.css` land in `view/` of your build output beside
+`ocrx-page.js`. A page that is only the form is this `view/index.html`:
+
+```html
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="ocrx-settings.css">
+  <script src="ocrx-page.js"></script>
+  <script src="ocrx-settings.js"></script>
+</head>
+<body class="ocrx-settings-page">
+  <div data-ocrx-settings></div>
+</body>
+</html>
+```
+
+**The plugin side.** Declare the fields, publish them when connected, and hand the page's messages to
+`SettingsPage` first:
 
 ```csharp
-public bool HasSettingsWindow => true;
+using Ocrx.Sdk.Forms;
 
-public Task OnOpenSettings(IPluginServices services, CancellationToken ct)
+public sealed class MyPlugin : IOcrxPlugin
 {
-    _settingsWindow.ShowOrActivate();   // your window
-    return Task.CompletedTask;
+    private readonly SettingsPage _settings;
+
+    public MyPlugin() => _settings = new SettingsPage(CurrentFields, OnEditAsync);
+
+    public bool HasPage => true;
+
+    public Task OnConnectedAsync(IPluginServices services, CancellationToken ct)
+        => _settings.PublishAsync(services, ct);
+
+    public async Task OnPageMessage(string json, IPluginServices services, CancellationToken ct)
+    {
+        if (await _settings.HandleAsync(json, services, ct)) return;
+        // Your own page messages, if the page has more than the form.
+    }
+
+    private IReadOnlyList<FormField> CurrentFields() =>
+    [
+        new SelectField("mode", "Mode", _config.Mode, [new("fast", "Fast"), new("exact", "Exact")]),
+        new ToggleField("sound", "Play a sound", _config.Sound),
+        new IntField("size", "Overlay size", _config.Size, Min: 8, Max: 32, Step: 2, Unit: "px"),
+    ];
+
+    private Task<SettingsResult> OnEditAsync(SettingsEdit edit)
+    {
+        if (!TryApply(edit.FieldId, edit.Value, out var error))   // validate, apply, persist
+            return Task.FromResult(SettingsResult.Fail(error));   // the field reverts and shows the message
+
+        return Task.FromResult(SettingsResult.Refresh(CurrentFields()));
+    }
+
+    // ... OnTickAsync and the rest of the plugin
 }
 ```
 
-`HasSettingsWindow` is read once per connect and defaults to `false`, so a plugin without a window
-is unaffected. The host runs `OnOpenSettings` on the thread pool and does not await it, so it never
-stalls ticks, but it can overlap `OnTickAsync` and repeat clicks: make opening idempotent (raise the
-window if it is already open) and marshal to your UI thread. A throw is logged, not fatal. `ct` is
-the session token, cancelled on disconnect and reconnect, so it must not own the window's lifetime:
-use it only to abandon the open request.
+- **Fields** (namespace `Ocrx.Sdk.Forms`): `SelectField`, `ToggleField`, `IntField`, `FloatField`,
+  `StringField`, `GroupField` (a titled box; groups do not nest) and `HelpField` (a paragraph), all
+  deriving from `FormField`. An int or float field with both `Min` and `Max` is a slider with a value
+  readout, moving in `Step`s from `Min`; otherwise it is a number box. Ids must be unique, and a
+  slider's range must be a whole number of steps: `PublishAsync` throws `ArgumentException` otherwise.
+- **`PublishAsync`** sends the fields as kept page state, so a page that opens later, or a second one
+  in a pop-out, shows the current values. Call it again whenever the values change outside the form.
+- **Each committed edit** (a select or toggle changed, a slider let go, a text or number box left or
+  Enter pressed) reaches your callback as a `SettingsEdit` whose `Value` is a `string` (select,
+  string), `bool` (toggle), `int` or `double`. `SettingsPage` has already checked that the field
+  exists, that the value has that type, that a select value is one of its options and that a number is
+  within `Min` and `Max`; the rest is yours to validate. Answer `Refresh` with the fields to show now
+  (they may differ, such as a field that appears when a toggle is on) or `Fail` with a message. A
+  callback that throws is shown as a `Fail` with the exception's message.
+- **One edit at a time.** The form sends the next edit only once the last is answered, and gives up
+  on an answer after 10 seconds. A refresh keeps what the user has typed but not yet sent, the focused
+  field and the scroll position.
+- **Embed, extend or replace it.** In a page of your own (tabs, a dashboard), call
+  `ocrxSettings.mount(element)` instead of the `data-ocrx-settings` attribute; it returns an object
+  whose `destroy()` removes the form. The form's messages all have a `"type"` starting with
+  `ocrx.settings.` (`SettingsPage.MessageTypePrefix`), so your own messages only avoid that prefix.
+  Every colour and size is a CSS custom property on `.ocrx-settings` (`--ocrx-settings-accent`,
+  `--ocrx-settings-width`, ...), so a page restyles it by overriding them. A page that does not want
+  the form simply does not load the two files.
+
+**Testing.** `SettingsPage` works with `FakePluginServices` from `Ocrx.Sdk.Testing`:
+
+```csharp
+var services = new FakePluginServices();
+await plugin.OnConnectedAsync(services, default);
+await services.SendPageMessageAsync(plugin,
+    """{"type":"ocrx.settings.edit","page":"t","seq":1,"field":"size","value":20}""");
+
+Assert.Contains(services.SentToPage, m => m.Contains("\"error\":null"));   // the edit was applied
+```
+
+**Deprecated: the settings window.** `IOcrxPlugin.HasSettingsWindow` and `OnOpenSettings` (SDK
+2.10.0: the engine shows a Settings button and the plugin opens a window of its own), and the
+`Ocrx.Sdk.Window` package that drew that window (`PluginWindowHost`, the WinForms `SettingsForm`),
+are superseded by the page. They are removed in the next major release. Every public type of
+`Ocrx.Sdk.Window` is marked `[Obsolete]` with diagnostic `OCRX001`, which a plugin can suppress while
+it moves; `HasSettingsWindow` and `OnOpenSettings` are not marked. To move from `SettingsForm`, keep
+your field list and callback: change `using Ocrx.Sdk.Window;` to `using Ocrx.Sdk.Forms;`, rename
+`SettingsField` to `FormField`, replace the `PluginWindowHost` with a `SettingsPage`, and ship the
+`index.html` above.
 
 The older [`SettingsSpec` projection](PLUGIN-SETTINGS.md) (`PublishSettingsAsync`,
-`OnApplySettings`) is deprecated and removed in a later major release. It is not marked
+`OnApplySettings`) is deprecated too and removed in a later major release. It is not marked
 `[Obsolete]`, so existing plugins still build.
 
 ## Appendix: manual project setup

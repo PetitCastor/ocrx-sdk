@@ -5,4 +5,5 @@ namespace Ocrx.Sdk.Window;
 /// fields, a <see cref="bool"/> for toggles, an <see cref="int"/> for int fields and a <see cref="double"/>
 /// for float fields.
 /// </summary>
+[Obsolete(Obsoletion.Message, DiagnosticId = Obsoletion.DiagnosticId, UrlFormat = Obsoletion.Url)]
 public sealed record SettingsEdit(string FieldId, object Value);

@@ -37,9 +37,11 @@
     <EmbeddedResource Include="Configs\seed-unversioned.json" LogicalName="Seed.unversioned.json" />
   </ItemGroup>
 
-  <!-- The shipped bridge itself, not a copy, so OcrxPageBridgeTests can never test a stale file. -->
+  <!-- The shipped scripts themselves, not copies, so OcrxPageBridgeTests and OcrxSettingsFormTests can
+       never test a stale file. -->
   <ItemGroup>
     <EmbeddedResource Include="..\..\src\Ocrx.Sdk\Plugin\Page\ocrx-page.js" LogicalName="ocrx-page.js" />
+    <EmbeddedResource Include="..\..\src\Ocrx.Sdk\Plugin\Page\ocrx-settings.js" LogicalName="ocrx-settings.js" />
   </ItemGroup>
 
   <ItemGroup>

@@ -10,6 +10,7 @@ namespace Ocrx.Sdk.Window;
 /// first use and otherwise restores and activates it; closing the window hides it; <see cref="Dispose"/>
 /// closes it for real and ends the thread.
 /// </summary>
+[Obsolete(Obsoletion.Message, DiagnosticId = Obsoletion.DiagnosticId, UrlFormat = Obsoletion.Url)]
 public sealed class PluginWindowHost : IDisposable
 {
     // Long enough for a form that is busy closing, short enough that a plugin shutting down is not stuck.

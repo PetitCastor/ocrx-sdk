@@ -1,6 +1,7 @@
 namespace Ocrx.Sdk.Window;
 
 /// <summary>What a plugin answers to a <see cref="SettingsEdit"/>: refreshed fields, or an error.</summary>
+[Obsolete(Obsoletion.Message, DiagnosticId = Obsoletion.DiagnosticId, UrlFormat = Obsoletion.Url)]
 public sealed record SettingsResult
 {
     private SettingsResult(IReadOnlyList<SettingsField>? fields, string? error)
