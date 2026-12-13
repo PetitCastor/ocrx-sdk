@@ -37,6 +37,12 @@ public sealed record EngineInfo(
     IReadOnlyList<string> ConnectedClients,
     TimeSpan ScanInterval)
 {
+    /// <summary>
+    /// The capture target the engine is reading. Init-only rather than a constructor parameter so the
+    /// public constructor stays as it was; <see cref="CaptureTarget.NotReported"/> against an older engine.
+    /// </summary>
+    public CaptureTarget Target { get; init; } = CaptureTarget.NotReported;
+
     /// <summary>Maps a status read. Nothing session-scoped is known yet; see <see cref="WithSession"/>.</summary>
     internal static EngineInfo From(StatusResponse status) => new(
         EngineVersion: status.EngineVersion,
@@ -48,7 +54,10 @@ public sealed record EngineInfo(
         ConnectedClients: status.ConnectedClients.ToArray(),
         ScanInterval: status.ScanIntervalMs > 0
             ? TimeSpan.FromMilliseconds(status.ScanIntervalMs)
-            : EngineDefaults.DefaultScanInterval);
+            : EngineDefaults.DefaultScanInterval)
+    {
+        Target = CaptureTarget.From(status),
+    };
 
     /// <summary>
     /// Folds in what a live session negotiated. The two sources are combined rather than kept apart

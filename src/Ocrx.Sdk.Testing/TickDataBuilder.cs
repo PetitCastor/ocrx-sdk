@@ -29,6 +29,7 @@ public sealed class TickDataBuilder
     private bool _manual;
     private ulong? _frameSeq;
     private DateTimeOffset? _at;
+    private ulong _targetGeneration;
 
     public TickDataBuilder(int frameWidth = EngineDefaults.ReferenceWidth,
         int frameHeight = EngineDefaults.ReferenceHeight)
@@ -140,6 +141,14 @@ public sealed class TickDataBuilder
         return this;
     }
 
+    /// <summary>Sets the capture-target generation the frame claims; defaults to 0, what an engine
+    /// that does not report one sends.</summary>
+    public TickDataBuilder TargetGeneration(ulong generation)
+    {
+        _targetGeneration = generation;
+        return this;
+    }
+
     public TickData Build()
     {
         var proto = new TickResult
@@ -149,6 +158,7 @@ public sealed class TickDataBuilder
             FrameWidth = _frameRect.Width,
             FrameHeight = _frameRect.Height,
             Manual = _manual,
+            CaptureTargetGeneration = _targetGeneration,
         };
         proto.Results.AddRange(_results);
         return TickData.From(proto);

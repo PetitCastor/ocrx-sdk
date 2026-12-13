@@ -179,6 +179,14 @@ recording a new one, see [`docs/COMPATIBILITY.md`](COMPATIBILITY.md).
   cadence. The value is the interval the scan loop actually sleeps for, after the engine's own
   minimum clamp — so a plugin expressing a debounce in ticks reads it instead of assuming 250 ms.
   `EngineInfo.ScanInterval` falls back to `EngineDefaults.DefaultScanInterval` on the zero.
+- **Active capture target (additive, `ProtocolVersion` unchanged).** `StatusResponse` fields 11-18
+  (`active_source_kind`, `active_game_id`, `active_game_name`, `monitor_name`, `source_state`,
+  `active_reference_width/height`, `capture_target_generation`) and `TickResult.capture_target_generation`
+  (7) let a client with no catalog identity read the active source, its ROI reference space and detect
+  a target switch. Every one is a proto3 default on an older engine: `UNSPECIFIED` kind/state and a
+  0 reference or generation mean "not reported", never "whole monitor" or "0x0". The reference is the
+  active game's declared one, or 2560x1440 for a whole monitor. SDK side: `EngineInfo.Target`
+  (`CaptureTarget`) and `TickData.CaptureTargetGeneration`.
 
 ## Coordinate spaces
 

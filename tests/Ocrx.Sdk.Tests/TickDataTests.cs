@@ -14,6 +14,17 @@ public class TickDataTests
 {
     private const string Roi = "panel";
 
+    // ---------- capture target generation ----------
+
+    [Fact]
+    public void CaptureTargetGeneration_IsCopiedFromTheTick()
+        => Assert.Equal(5ul, TickData.From(new TickResult { CaptureTargetGeneration = 5 }).CaptureTargetGeneration);
+
+    /// <summary>An older engine sends 0: "not reported", so no switch can be detected.</summary>
+    [Fact]
+    public void CaptureTargetGeneration_AgainstAnOlderEngine_IsZero()
+        => Assert.Equal(0ul, TickData.From(new TickResult()).CaptureTargetGeneration);
+
     // ---------- Status ----------
 
     [Fact]

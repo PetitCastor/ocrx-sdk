@@ -24,6 +24,33 @@ namespace Ocrx.Sdk
         public System.DateTime Timestamp { get; init; }
         public Ocrx.Sdk.TriggerKind Trigger { get; init; }
     }
+    public sealed class CaptureTarget : System.IEquatable<Ocrx.Sdk.CaptureTarget>
+    {
+        public CaptureTarget(Ocrx.Sdk.CaptureTargetKind Kind, string GameId, string GameName, string MonitorName, Ocrx.Sdk.CaptureTargetState State, int ReferenceWidth, int ReferenceHeight, ulong Generation) { }
+        public string GameId { get; init; }
+        public string GameName { get; init; }
+        public ulong Generation { get; init; }
+        public bool IsReported { get; }
+        public Ocrx.Sdk.CaptureTargetKind Kind { get; init; }
+        public string MonitorName { get; init; }
+        public int ReferenceHeight { get; init; }
+        public int ReferenceWidth { get; init; }
+        public Ocrx.Sdk.CaptureTargetState State { get; init; }
+        public static Ocrx.Sdk.CaptureTarget NotReported { get; }
+    }
+    public enum CaptureTargetKind
+    {
+        NotReported = 0,
+        WholeMonitor = 1,
+        GameWindow = 2,
+    }
+    public enum CaptureTargetState
+    {
+        NotReported = 0,
+        WaitingForWindow = 1,
+        NoFrame = 2,
+        Capturing = 3,
+    }
     public sealed class ChangeDedupeSink : Ocrx.Sdk.IRecordSink, System.IAsyncDisposable
     {
         public ChangeDedupeSink(Ocrx.Sdk.IRecordSink inner) { }
@@ -68,6 +95,7 @@ namespace Ocrx.Sdk
         public string OcrLanguage { get; init; }
         public bool ReplayMode { get; init; }
         public System.TimeSpan ScanInterval { get; init; }
+        public Ocrx.Sdk.CaptureTarget Target { get; init; }
     }
     public sealed class EngineUnavailableException : Ocrx.Sdk.OcrxException
     {
@@ -328,6 +356,7 @@ namespace Ocrx.Sdk
     }
     public sealed class TickData
     {
+        public ulong CaptureTargetGeneration { get; }
         public System.Collections.Generic.IReadOnlyList<Ocrx.Sdk.RoiId> ErroredRois { get; }
         public int FrameHeight { get; }
         public ulong FrameSeq { get; }
