@@ -162,6 +162,12 @@ message TickResult {
   uint32 frame_height = 4;
   bool manual = 5;         // hotkey pressed since the previous tick
   repeated RoiResult results = 6;
+
+  // Which capture target produced this frame; the value StatusResponse.capture_target_generation
+  // had when the frame was scanned. It increments on every capture-target switch, so a client that
+  // has no catalog identity compares it with the generation it started with and discards a tick
+  // from a different target. 0 means an engine older than this field: no switch can be detected.
+  uint64 capture_target_generation = 7;
 }
 
 message TrackResponse {
@@ -289,4 +295,40 @@ message StatusResponse {
   // interval — "three ticks" is a property of the parser, "0.75 s" is a guess about the engine.
   // 0 means an engine older than this field; clients fall back to their own default.
   uint32 scan_interval_ms = 10;
+
+  // ---- the active capture target ----
+  // What the scan loop is reading right now. All of the fields below are proto3 defaults on an
+  // engine older than this block, so a client must treat 0 / empty as "not reported", never as an
+  // answer: UNSPECIFIED is not a whole monitor, and a 0x0 reference is not a 0x0 region space.
+
+  // Whole monitor or a game's window. UNSPECIFIED = engine older than this field.
+  CaptureSourceKind active_source_kind = 11;
+  // Catalog id and display name of the active game; both empty for a whole-monitor capture.
+  string active_game_id = 12;
+  string active_game_name = 13;
+  // The monitor being captured when the kind is WHOLE_MONITOR; empty otherwise.
+  string monitor_name = 14;
+  // Whether the target is delivering frames. UNSPECIFIED = engine older than this field.
+  CaptureSourceState source_state = 15;
+  // The ROI reference space of the ACTIVE target: the active game's declared reference, or the
+  // 2560x1440 default for a whole monitor. 0 = engine older than these fields.
+  uint32 active_reference_width = 16;
+  uint32 active_reference_height = 17;
+  // Increments on every capture-target switch. 0 = engine older than this field.
+  uint64 capture_target_generation = 18;
+}
+
+// What kind of source the engine captures. Added to StatusResponse; additive.
+enum CaptureSourceKind {
+  CAPTURE_SOURCE_KIND_UNSPECIFIED = 0;  // engine older than this enum: not reported
+  CAPTURE_SOURCE_KIND_WHOLE_MONITOR = 1;
+  CAPTURE_SOURCE_KIND_GAME_WINDOW = 2;
+}
+
+// Whether the active source is producing frames. Added to StatusResponse; additive.
+enum CaptureSourceState {
+  CAPTURE_SOURCE_STATE_UNSPECIFIED = 0;  // engine older than this enum: not reported
+  CAPTURE_SOURCE_STATE_WAITING_FOR_WINDOW = 1;  // game selected, its window is not up yet
+  CAPTURE_SOURCE_STATE_NO_FRAME = 2;  // source exists but has delivered no frame yet
+  CAPTURE_SOURCE_STATE_CAPTURING = 3;
 }

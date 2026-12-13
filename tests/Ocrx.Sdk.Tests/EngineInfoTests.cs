@@ -69,4 +69,99 @@ public class EngineInfoTests
         // A plugin holding an EngineInfo must not see a later mutation of the message it came from.
         Assert.Equal(["refinery"], info.ConnectedClients);
     }
+
+    [Fact]
+    public void Target_CopiesTheActiveCaptureTarget()
+    {
+        var target = EngineInfo.From(new StatusResponse
+        {
+            ActiveSourceKind = CaptureSourceKind.GameWindow,
+            ActiveGameId = "sc",
+            ActiveGameName = "Star Citizen",
+            MonitorName = "",
+            SourceState = CaptureSourceState.Capturing,
+            ActiveReferenceWidth = 1920,
+            ActiveReferenceHeight = 1080,
+            CaptureTargetGeneration = 7,
+        }).Target;
+
+        Assert.True(target.IsReported);
+        Assert.Equal(CaptureTargetKind.GameWindow, target.Kind);
+        Assert.Equal("sc", target.GameId);
+        Assert.Equal("Star Citizen", target.GameName);
+        Assert.Equal(CaptureTargetState.Capturing, target.State);
+        Assert.Equal(1920, target.ReferenceWidth);
+        Assert.Equal(1080, target.ReferenceHeight);
+        Assert.Equal(7ul, target.Generation);
+    }
+
+    [Theory]
+    [InlineData(CaptureSourceState.WaitingForWindow, CaptureTargetState.WaitingForWindow)]
+    [InlineData(CaptureSourceState.NoFrame, CaptureTargetState.NoFrame)]
+    [InlineData(CaptureSourceState.Capturing, CaptureTargetState.Capturing)]
+    public void Target_MapsEverySourceState(CaptureSourceState wire, CaptureTargetState expected)
+        => Assert.Equal(expected, EngineInfo.From(new StatusResponse { SourceState = wire }).Target.State);
+
+    [Fact]
+    public void Target_WholeMonitor_CarriesTheMonitorName()
+    {
+        var target = EngineInfo.From(new StatusResponse
+        {
+            ActiveSourceKind = CaptureSourceKind.WholeMonitor,
+            MonitorName = "DISPLAY1",
+        }).Target;
+
+        Assert.Equal(CaptureTargetKind.WholeMonitor, target.Kind);
+        Assert.Equal("DISPLAY1", target.MonitorName);
+        Assert.Empty(target.GameId);
+    }
+
+    /// <summary>
+    /// An older engine sends every new field as its proto3 default; that must read as "not
+    /// reported", not as a whole monitor with a 0x0 reference space.
+    /// </summary>
+    [Fact]
+    public void Target_AgainstAnOlderEngine_IsNotReported()
+    {
+        var target = EngineInfo.From(new StatusResponse()).Target;
+
+        Assert.False(target.IsReported);
+        Assert.Equal(CaptureTarget.NotReported, target);
+        Assert.Equal(CaptureTargetKind.NotReported, target.Kind);
+        Assert.Equal(CaptureTargetState.NotReported, target.State);
+        Assert.Equal(0, target.ReferenceWidth);
+        Assert.Equal(0ul, target.Generation);
+    }
+
+    [Fact]
+    public void Target_SurvivesAWireRoundTrip()
+    {
+        var sent = new StatusResponse
+        {
+            ActiveSourceKind = CaptureSourceKind.WholeMonitor,
+            SourceState = CaptureSourceState.NoFrame,
+            ActiveReferenceWidth = 2560,
+            ActiveReferenceHeight = 1440,
+            CaptureTargetGeneration = 3,
+        };
+
+        var received = StatusResponse.Parser.ParseFrom(Google.Protobuf.MessageExtensions.ToByteArray(sent));
+
+        Assert.Equal(sent, received);
+        Assert.Equal(3ul, EngineInfo.From(received).Target.Generation);
+    }
+
+    /// <summary>An engine that predates the fields parses a new status message and skips them.</summary>
+    [Fact]
+    public void Target_OldPeer_IgnoresUnknownFields()
+    {
+        var bytes = Google.Protobuf.MessageExtensions.ToByteArray(new StatusResponse
+        {
+            EngineVersion = "3.0.1",
+            ActiveSourceKind = CaptureSourceKind.GameWindow,
+            CaptureTargetGeneration = 9,
+        });
+
+        Assert.Equal("3.0.1", StatusResponse.Parser.ParseFrom(bytes).EngineVersion);
+    }
 }

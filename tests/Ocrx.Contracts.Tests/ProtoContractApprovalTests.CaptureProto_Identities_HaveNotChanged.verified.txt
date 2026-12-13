@@ -494,6 +494,16 @@
           "EnumType": null,
           "Label": "Repeated",
           "Oneof": null
+        },
+        {
+          "FieldNumber": 7,
+          "Name": "capture_target_generation",
+          "JsonName": "captureTargetGeneration",
+          "Type": "UInt64",
+          "MessageType": null,
+          "EnumType": null,
+          "Label": "Singular",
+          "Oneof": null
         }
       ]
     },
@@ -871,6 +881,86 @@
           "EnumType": null,
           "Label": "Singular",
           "Oneof": null
+        },
+        {
+          "FieldNumber": 11,
+          "Name": "active_source_kind",
+          "JsonName": "activeSourceKind",
+          "Type": "Enum",
+          "MessageType": null,
+          "EnumType": "capture.CaptureSourceKind",
+          "Label": "Singular",
+          "Oneof": null
+        },
+        {
+          "FieldNumber": 12,
+          "Name": "active_game_id",
+          "JsonName": "activeGameId",
+          "Type": "String",
+          "MessageType": null,
+          "EnumType": null,
+          "Label": "Singular",
+          "Oneof": null
+        },
+        {
+          "FieldNumber": 13,
+          "Name": "active_game_name",
+          "JsonName": "activeGameName",
+          "Type": "String",
+          "MessageType": null,
+          "EnumType": null,
+          "Label": "Singular",
+          "Oneof": null
+        },
+        {
+          "FieldNumber": 14,
+          "Name": "monitor_name",
+          "JsonName": "monitorName",
+          "Type": "String",
+          "MessageType": null,
+          "EnumType": null,
+          "Label": "Singular",
+          "Oneof": null
+        },
+        {
+          "FieldNumber": 15,
+          "Name": "source_state",
+          "JsonName": "sourceState",
+          "Type": "Enum",
+          "MessageType": null,
+          "EnumType": "capture.CaptureSourceState",
+          "Label": "Singular",
+          "Oneof": null
+        },
+        {
+          "FieldNumber": 16,
+          "Name": "active_reference_width",
+          "JsonName": "activeReferenceWidth",
+          "Type": "UInt32",
+          "MessageType": null,
+          "EnumType": null,
+          "Label": "Singular",
+          "Oneof": null
+        },
+        {
+          "FieldNumber": 17,
+          "Name": "active_reference_height",
+          "JsonName": "activeReferenceHeight",
+          "Type": "UInt32",
+          "MessageType": null,
+          "EnumType": null,
+          "Label": "Singular",
+          "Oneof": null
+        },
+        {
+          "FieldNumber": 18,
+          "Name": "capture_target_generation",
+          "JsonName": "captureTargetGeneration",
+          "Type": "UInt64",
+          "MessageType": null,
+          "EnumType": null,
+          "Label": "Singular",
+          "Oneof": null
         }
       ]
     }
@@ -911,6 +1001,44 @@
         {
           "Number": 3,
           "Name": "ROI_RESULT_KIND_PIXELS"
+        }
+      ]
+    },
+    {
+      "FullName": "capture.CaptureSourceKind",
+      "Values": [
+        {
+          "Number": 0,
+          "Name": "CAPTURE_SOURCE_KIND_UNSPECIFIED"
+        },
+        {
+          "Number": 1,
+          "Name": "CAPTURE_SOURCE_KIND_WHOLE_MONITOR"
+        },
+        {
+          "Number": 2,
+          "Name": "CAPTURE_SOURCE_KIND_GAME_WINDOW"
+        }
+      ]
+    },
+    {
+      "FullName": "capture.CaptureSourceState",
+      "Values": [
+        {
+          "Number": 0,
+          "Name": "CAPTURE_SOURCE_STATE_UNSPECIFIED"
+        },
+        {
+          "Number": 1,
+          "Name": "CAPTURE_SOURCE_STATE_WAITING_FOR_WINDOW"
+        },
+        {
+          "Number": 2,
+          "Name": "CAPTURE_SOURCE_STATE_NO_FRAME"
+        },
+        {
+          "Number": 3,
+          "Name": "CAPTURE_SOURCE_STATE_CAPTURING"
         }
       ]
     }

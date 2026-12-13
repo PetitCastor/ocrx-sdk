@@ -183,6 +183,26 @@ namespace Ocrx.Contracts.Proto
     {
         public static Google.Protobuf.Reflection.FileDescriptor Descriptor { get; }
     }
+    public enum CaptureSourceKind
+    {
+        [Google.Protobuf.Reflection.OriginalName("CAPTURE_SOURCE_KIND_UNSPECIFIED")]
+        Unspecified = 0,
+        [Google.Protobuf.Reflection.OriginalName("CAPTURE_SOURCE_KIND_WHOLE_MONITOR")]
+        WholeMonitor = 1,
+        [Google.Protobuf.Reflection.OriginalName("CAPTURE_SOURCE_KIND_GAME_WINDOW")]
+        GameWindow = 2,
+    }
+    public enum CaptureSourceState
+    {
+        [Google.Protobuf.Reflection.OriginalName("CAPTURE_SOURCE_STATE_UNSPECIFIED")]
+        Unspecified = 0,
+        [Google.Protobuf.Reflection.OriginalName("CAPTURE_SOURCE_STATE_WAITING_FOR_WINDOW")]
+        WaitingForWindow = 1,
+        [Google.Protobuf.Reflection.OriginalName("CAPTURE_SOURCE_STATE_NO_FRAME")]
+        NoFrame = 2,
+        [Google.Protobuf.Reflection.OriginalName("CAPTURE_SOURCE_STATE_CAPTURING")]
+        Capturing = 3,
+    }
     [System.Diagnostics.DebuggerDisplay("{ToString(),nq}")]
     public sealed class DumpFrameRequest : Google.Protobuf.IBufferMessage, Google.Protobuf.IDeepCloneable<Ocrx.Contracts.Proto.DumpFrameRequest>, Google.Protobuf.IMessage, Google.Protobuf.IMessage<Ocrx.Contracts.Proto.DumpFrameRequest>, System.IEquatable<Ocrx.Contracts.Proto.DumpFrameRequest>
     {
@@ -593,6 +613,12 @@ namespace Ocrx.Contracts.Proto
     [System.Diagnostics.DebuggerDisplay("{ToString(),nq}")]
     public sealed class StatusResponse : Google.Protobuf.IBufferMessage, Google.Protobuf.IDeepCloneable<Ocrx.Contracts.Proto.StatusResponse>, Google.Protobuf.IMessage, Google.Protobuf.IMessage<Ocrx.Contracts.Proto.StatusResponse>, System.IEquatable<Ocrx.Contracts.Proto.StatusResponse>
     {
+        public const int ActiveGameIdFieldNumber = 12;
+        public const int ActiveGameNameFieldNumber = 13;
+        public const int ActiveReferenceHeightFieldNumber = 17;
+        public const int ActiveReferenceWidthFieldNumber = 16;
+        public const int ActiveSourceKindFieldNumber = 11;
+        public const int CaptureTargetGenerationFieldNumber = 18;
         public const int ConnectedClientsFieldNumber = 7;
         public const int EngineVersionFieldNumber = 1;
         public const int FrameHeightFieldNumber = 3;
@@ -600,11 +626,19 @@ namespace Ocrx.Contracts.Proto
         public const int FrameWidthFieldNumber = 2;
         public const int MaxSupportedProtocolFieldNumber = 9;
         public const int MinSupportedProtocolFieldNumber = 8;
+        public const int MonitorNameFieldNumber = 14;
         public const int OcrLanguageFieldNumber = 6;
         public const int ReplayModeFieldNumber = 5;
         public const int ScanIntervalMsFieldNumber = 10;
+        public const int SourceStateFieldNumber = 15;
         public StatusResponse() { }
         public StatusResponse(Ocrx.Contracts.Proto.StatusResponse other) { }
+        public string ActiveGameId { get; set; }
+        public string ActiveGameName { get; set; }
+        public uint ActiveReferenceHeight { get; set; }
+        public uint ActiveReferenceWidth { get; set; }
+        public Ocrx.Contracts.Proto.CaptureSourceKind ActiveSourceKind { get; set; }
+        public ulong CaptureTargetGeneration { get; set; }
         public Google.Protobuf.Collections.RepeatedField<string> ConnectedClients { get; }
         public string EngineVersion { get; set; }
         public uint FrameHeight { get; set; }
@@ -612,9 +646,11 @@ namespace Ocrx.Contracts.Proto
         public uint FrameWidth { get; set; }
         public uint MaxSupportedProtocol { get; set; }
         public uint MinSupportedProtocol { get; set; }
+        public string MonitorName { get; set; }
         public string OcrLanguage { get; set; }
         public bool ReplayMode { get; set; }
         public uint ScanIntervalMs { get; set; }
+        public Ocrx.Contracts.Proto.CaptureSourceState SourceState { get; set; }
         public static Google.Protobuf.Reflection.MessageDescriptor Descriptor { get; }
         public static Google.Protobuf.MessageParser<Ocrx.Contracts.Proto.StatusResponse> Parser { get; }
         public int CalculateSize() { }
@@ -647,6 +683,7 @@ namespace Ocrx.Contracts.Proto
     [System.Diagnostics.DebuggerDisplay("{ToString(),nq}")]
     public sealed class TickResult : Google.Protobuf.IBufferMessage, Google.Protobuf.IDeepCloneable<Ocrx.Contracts.Proto.TickResult>, Google.Protobuf.IMessage, Google.Protobuf.IMessage<Ocrx.Contracts.Proto.TickResult>, System.IEquatable<Ocrx.Contracts.Proto.TickResult>
     {
+        public const int CaptureTargetGenerationFieldNumber = 7;
         public const int FrameHeightFieldNumber = 4;
         public const int FrameSeqFieldNumber = 2;
         public const int FrameWidthFieldNumber = 3;
@@ -655,6 +692,7 @@ namespace Ocrx.Contracts.Proto
         public const int TimestampMsFieldNumber = 1;
         public TickResult() { }
         public TickResult(Ocrx.Contracts.Proto.TickResult other) { }
+        public ulong CaptureTargetGeneration { get; set; }
         public uint FrameHeight { get; set; }
         public ulong FrameSeq { get; set; }
         public uint FrameWidth { get; set; }

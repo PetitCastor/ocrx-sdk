@@ -94,6 +94,7 @@ namespace Ocrx.Sdk.Testing
         public Ocrx.Sdk.Testing.TickDataBuilder FrameSeq(ulong seq) { }
         public Ocrx.Sdk.Testing.TickDataBuilder Manual() { }
         public Ocrx.Sdk.Testing.TickDataBuilder Pixels(Ocrx.Sdk.RoiId id, byte b, byte g, byte r, int w, int h) { }
+        public Ocrx.Sdk.Testing.TickDataBuilder TargetGeneration(ulong generation) { }
         public Ocrx.Sdk.Testing.TickDataBuilder Text(Ocrx.Sdk.RoiId id, string text) { }
     }
 }

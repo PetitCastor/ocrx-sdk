@@ -52,6 +52,7 @@ public sealed class TickData
         FrameWidth = (int)proto.FrameWidth;
         FrameHeight = (int)proto.FrameHeight;
         Manual = proto.Manual;
+        CaptureTargetGeneration = proto.CaptureTargetGeneration;
     }
 
     /// <summary>When the engine scanned the frame, in local time (the wire carries UTC millis).</summary>
@@ -65,6 +66,11 @@ public sealed class TickData
 
     /// <summary>The hotkey fired since the previous tick. Same value for every client on this tick.</summary>
     public bool Manual { get; }
+
+    /// <summary>The capture-target generation this frame was scanned under; 0 against an engine that
+    /// does not report one. A client with no catalog identity discards a tick whose value differs from
+    /// the generation it started with.</summary>
+    public ulong CaptureTargetGeneration { get; }
 
     /// <summary>Regions the engine flagged as failed on this tick, in wire order, one entry per
     /// distinct id.</summary>
