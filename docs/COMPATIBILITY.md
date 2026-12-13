@@ -13,6 +13,7 @@ the `Ocrx.Contracts.Proto` namespace.
 | Protocol | Engine | SDK train | Plugin train | Notes |
 | --- | --- | --- | --- | --- |
 | 1 | OCRX 2.0.x | `Ocrx.*` 2.0.x | OCRX plugins 2.0.x | First OCRX release; no compatibility with any pre-2.0 product. |
+| 1 | OCRX 3.0.x | `Ocrx.*` 3.0.x | Plugins built on `Ocrx.Sdk` 3 | Settings mechanisms removed from the SDK and the wire (numbers reserved); protocol unchanged. |
 
 Package, engine, and plugin versions move independently after 2.0.0. Compatibility is negotiated
 by the protocol integer rather than by matching artifact versions.
@@ -27,6 +28,30 @@ by the protocol integer rather than by matching artifact versions.
 - When feasible, an engine supports N-1 for at least one released engine version before raising
   `Min`; security or correctness fixes may require a documented immediate break.
 - Plugins should use SDK types rather than generated protobuf or gRPC types.
+
+## Migrating to 3.0
+
+SDK 3.0 removes the two older ways for a plugin to expose its settings: the settings projection
+(the plugin described its fields and the engine drew a panel) and the settings window (the engine
+showed a Settings button and the plugin opened a window of its own). Engine 3.0.1 and later draw
+neither, so these APIs had no visible effect there. Settings now live on the plugin's page, drawn by
+the SDK's HTML settings form: see [PLUGIN-AUTHORING.md §11](PLUGIN-AUTHORING.md#11-a-settings-page).
+
+| Removed | Use instead |
+| --- | --- |
+| `IOcrxPlugin.OnApplySettings`, `ApplySettings`, `SettingsValue` | The edit callback of `Ocrx.Sdk.Forms.SettingsPage`, reached from `IOcrxPlugin.OnPageMessage` through `SettingsPage.HandleAsync`. It gets one typed `SettingsEdit` and answers `SettingsResult.Refresh` or `SettingsResult.Fail`. |
+| `IPluginServices.PublishSettingsAsync`, `TrackSession.PublishSettingsAsync`, `SettingsSpec`, `SettingsField`, `SettingsOption`, `SettingsFieldType` | `SettingsPage.PublishAsync`, called from `IOcrxPlugin.OnConnectedAsync`, with fields from `Ocrx.Sdk.Forms` (`SelectField`, `ToggleField`, `IntField`, `FloatField`, `StringField`, `GroupField`, `HelpField`). |
+| `PluginSettings.ApplyPersistRebuildAndPublishAsync` | In the edit callback: `PluginConfig.CloneForSettings`, change the clone, `IPluginServices.RebuildOutputsAsync`, then `PluginConfig.Save`. |
+| `SettingsSpecFile`, `SettingsSpecFileAssert` (the shipped `settings-spec.json`) | Nothing. The form's fields come from code at run time and no file ships. |
+| `FakePluginServices.Published` | `FakePluginServices.PageState` (what a page that opens now would receive) and `SentToPage`. |
+| `IOcrxPlugin.HasSettingsWindow`, `IOcrxPlugin.OnOpenSettings`, the `CaptureClient.TrackAsync` overload taking `hasSettingsWindow` | `IOcrxPlugin.HasPage => true` and a `view/index.html`; OCRX shows the page in its own window. |
+| The `Ocrx.Sdk.Window` package (`PluginWindowHost`, `SettingsForm` and its field types) | `SettingsPage` and the page above. Change `using Ocrx.Sdk.Window;` to `using Ocrx.Sdk.Forms;` and `SettingsField` to `FormField`; the field types keep their names. The package has no 3.x release; 2.12.0 stays on nuget.org. |
+
+On the wire, `Hello.has_settings_window` (3), `TrackRequest.settings` (3),
+`TrackResponse.apply_settings` (3) and `TrackResponse.open_settings` (5) are reserved and their
+messages removed. Nothing that remains changed meaning, so the protocol stays 1 and mixed versions
+keep working: a 3.x plugin skips what an older engine still sends, and an older plugin's spec or
+flag is ignored by an engine built on 3.x. See [PROTOCOL.md](PROTOCOL.md#retired-in-30).
 
 ## Release checklist
 

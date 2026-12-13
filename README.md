@@ -18,7 +18,6 @@ game files, or inspect network traffic.
 | `Ocrx.Sdk` | Plugin host, configuration, outputs, engine client, the page bridge and the HTML settings form. |
 | `Ocrx.Sdk.Testing` | Tick builders, fake services, and real-engine replay harness. |
 | `Ocrx.Sdk.Overlay` | Optional click-through Windows overlay output. |
-| `Ocrx.Sdk.Window` | Deprecated: window host for a plugin's own settings window. Use the HTML settings form in `Ocrx.Sdk` instead. |
 | `Ocrx.Plugin.Template` | `dotnet new ocrx-plugin` project template. |
 
 All OCRX 2 packages use the same version train, and the first public release is `2.0.0`. Nothing
@@ -26,16 +25,20 @@ published before it is source-, package-, install-path-, or endpoint-compatible 
 pre-2.0 packages are unlisted on nuget.org: an existing pin still restores, but they no longer
 appear in search and are not offered to new consumers.
 
+3.0.0 removes the older settings mechanisms (the settings projection, the settings window and the
+`Ocrx.Sdk.Window` package): settings live on the plugin's page. See
+[Migrating to 3.0](docs/COMPATIBILITY.md#migrating-to-30).
+
 ## Create a plugin
 
 ```powershell
-dotnet new install Ocrx.Plugin.Template --version 2.0.0
+dotnet new install Ocrx.Plugin.Template --version 3.0.0
 dotnet new ocrx-plugin -n MyPlugin
 dotnet test MyPlugin/tests/MyPlugin.Tests.csproj
 ```
 
 The generated plugin targets plain `net10.0`, uses the `OCRX.Engine` named pipe, and pins all OCRX
-packages to the same 2.x release. Set `OCRX_ENGINE_PATH` only for replay tests that launch a real
+packages to the same 3.x release. Set `OCRX_ENGINE_PATH` only for replay tests that launch a real
 `Ocrx.Engine.exe`.
 
 ## Build the SDK

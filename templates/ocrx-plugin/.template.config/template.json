@@ -14,7 +14,7 @@
   },
   "symbols": {
     "SdkVersion": { "type": "parameter", "datatype": "string",
-                    "defaultValue": "2.*", "replaces": "SDK_VERSION",
+                    "defaultValue": "3.*", "replaces": "SDK_VERSION",
                     "description": "The Ocrx.Sdk / Ocrx.Contracts / Ocrx.Sdk.Testing package version to reference." }
   }
 }

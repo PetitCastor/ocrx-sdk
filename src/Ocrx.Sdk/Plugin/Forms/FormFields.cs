@@ -3,7 +3,7 @@ namespace Ocrx.Sdk.Forms;
 /// <summary>
 /// Everything that makes a form undrawable, checked before it is sent to the page: duplicate ids, nested
 /// groups, a step that is not positive, and a slider whose range is not a whole number of steps (so every
-/// position is a value the plugin can name). Moved from the WinForms form of <c>Ocrx.Sdk.Window</c>.
+/// position is a value the plugin can name). Moved from the WinForms form of the former <c>Ocrx.Sdk.Window</c> package.
 /// </summary>
 internal static class FormFields
 {

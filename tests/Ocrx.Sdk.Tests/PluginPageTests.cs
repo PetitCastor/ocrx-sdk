@@ -57,7 +57,7 @@ public class PluginPageTests
         var writer = new RecordingClientStreamWriter<TrackRequest>();
         await using var session = Session(writer);
 
-        await session.SendHelloAsync("stub", 1, hasSettingsWindow: false, hasPage: declared);
+        await session.SendHelloAsync("stub", 1, hasPage: declared);
 
         Assert.Equal(declared, Assert.Single(writer.Messages).Hello.HasPage);
     }
@@ -68,11 +68,9 @@ public class PluginPageTests
         var writer = new RecordingClientStreamWriter<TrackRequest>();
         await using var session = Session(writer);
 
-        await session.SendHelloAsync("stub", 1, hasSettingsWindow: true);
+        await session.SendHelloAsync("stub", 1);
 
-        var hello = Assert.Single(writer.Messages).Hello;
-        Assert.False(hello.HasPage);
-        Assert.True(hello.HasSettingsWindow);
+        Assert.False(Assert.Single(writer.Messages).Hello.HasPage);
     }
 
     [Fact]

@@ -6,7 +6,7 @@ namespace Ocrx.Sdk.Forms;
 /// must be unique in the form. Only the records in this namespace are drawn.
 /// </summary>
 /// <remarks>
-/// Not named <c>SettingsField</c>: that name belongs to the engine-panel projection
-/// (<see cref="Ocrx.Sdk.SettingsField"/>), and a file importing both namespaces could name neither.
+/// Not named <c>SettingsField</c>: SDK 2.x had a type of that name for the settings projection
+/// removed in 3.0, and a plugin moving off it should get a compile error, not a silent rebinding.
 /// </remarks>
 public abstract record FormField(string Id, string Label, string? Description = null);

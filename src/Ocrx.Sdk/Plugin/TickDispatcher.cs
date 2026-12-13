@@ -53,7 +53,7 @@ internal sealed class TickDispatcher
 
     /// <summary>
     /// Gives a plugin its live services at the beginning of a Track session. The host awaits this
-    /// before reading ticks, so a plugin can publish its initial settings spec without racing the
+    /// before reading ticks, so a plugin can post its page's initial state without racing the
     /// first tick or using an unobserved fire-and-forget task from <see cref="IOcrxPlugin.OnSessionEvent"/>.
     /// </summary>
     public async Task OnConnectedAsync(CancellationToken ct)
@@ -117,57 +117,6 @@ internal sealed class TickDispatcher
     }
 
     /// <summary>
-    /// Hands a forwarded settings edit to the plugin, under the same rule a tick gets: one failed
-    /// apply is logged and the run continues. A cancellation propagates so the host's loop can end.
-    /// </summary>
-    public async Task ApplySettingsAsync(ApplySettings apply, CancellationToken ct)
-    {
-        try
-        {
-            await _plugin.OnApplySettings(apply, _services, ct);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _output.WriteLine(
-                $"[{DateTime.Now:HH:mm:ss.fff}] {_plugin.Name}: settings apply failed: {ex.Message}");
-        }
-    }
-
-    /// <summary>
-    /// Hands the engine's "open your settings window" request to the plugin and returns at once.
-    /// </summary>
-    /// <remarks>
-    /// Deliberately not awaited, unlike <see cref="ApplySettingsAsync"/>: the plugin's settings
-    /// window lives on its own thread, so opening it must not stall the tick loop that is reading
-    /// this very stream. Task.Run also covers a plugin that blocks before its first await. A failure
-    /// is logged like a failed tick; cancellation is the host shutting down and is swallowed.
-    /// </remarks>
-    public void OpenSettings(CancellationToken ct)
-        => _ = Task.Run(() => OpenSettingsCoreAsync(ct), CancellationToken.None);
-
-    private async Task OpenSettingsCoreAsync(CancellationToken ct)
-    {
-        try
-        {
-            await _plugin.OnOpenSettings(_services, ct);
-        }
-        catch (OperationCanceledException)
-        {
-            // The session ended while the window was opening: nothing failed, so nothing to log.
-            return;
-        }
-        catch (Exception ex)
-        {
-            _output.WriteLine(
-                $"[{DateTime.Now:HH:mm:ss.fff}] {_plugin.Name}: opening settings failed: {ex.Message}");
-        }
-    }
-
-    /// <summary>
     /// Queues a message the plugin's page sent and returns at once; the plugin gets it through
     /// <see cref="IOcrxPlugin.OnPageMessage"/>, in order, off the tick loop.
     /// </summary>
@@ -189,7 +138,8 @@ internal sealed class TickDispatcher
 
     /// <summary>
     /// A page of the plugin opened: send it the retained state, off the tick loop and without
-    /// awaiting it, for the same reason as <see cref="OpenSettings"/>.
+    /// awaiting it, so a slow write cannot stall the tick loop that is reading this very stream.
+    /// Task.Run also covers a write that blocks before its first await.
     /// </summary>
     public void PageOpened(CancellationToken ct)
         => _ = Task.Run(() => ReplayPageCoreAsync(ct), CancellationToken.None);

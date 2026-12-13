@@ -942,19 +942,10 @@ await services.SendPageMessageAsync(plugin,
 Assert.Contains(services.SentToPage, m => m.Contains("\"error\":null"));   // the edit was applied
 ```
 
-**Deprecated: the settings window.** `IOcrxPlugin.HasSettingsWindow` and `OnOpenSettings` (SDK
-2.10.0: the engine shows a Settings button and the plugin opens a window of its own), and the
-`Ocrx.Sdk.Window` package that drew that window (`PluginWindowHost`, the WinForms `SettingsForm`),
-are superseded by the page. They are removed in the next major release. Every public type of
-`Ocrx.Sdk.Window` is marked `[Obsolete]` with diagnostic `OCRX001`, which a plugin can suppress while
-it moves; `HasSettingsWindow` and `OnOpenSettings` are not marked. To move from `SettingsForm`, keep
-your field list and callback: change `using Ocrx.Sdk.Window;` to `using Ocrx.Sdk.Forms;`, rename
-`SettingsField` to `FormField`, replace the `PluginWindowHost` with a `SettingsPage`, and ship the
-`index.html` above.
-
-The older [`SettingsSpec` projection](PLUGIN-SETTINGS.md) (`PublishSettingsAsync`,
-`OnApplySettings`) is deprecated too and removed in a later major release. It is not marked
-`[Obsolete]`, so existing plugins still build.
+**Coming from SDK 2.x.** The settings projection (`PublishSettingsAsync`, `OnApplySettings`), the
+settings window (`HasSettingsWindow`, `OnOpenSettings`) and the `Ocrx.Sdk.Window` package were removed
+in 3.0; this page replaces all three. [Migrating to 3.0](COMPATIBILITY.md#migrating-to-30) lists each
+removed API and what to use instead.
 
 ## Appendix: manual project setup
 

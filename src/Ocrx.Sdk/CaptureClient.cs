@@ -135,14 +135,6 @@ public sealed class CaptureClient : IDisposable
 
     /// <summary>
     /// Opens the Track stream, completes the handshake, sends the initial ROI set, returns the
-    /// session. Declares no settings window; see the overload taking <c>hasSettingsWindow</c>.
-    /// </summary>
-    public Task<TrackSession> TrackAsync(string clientName,
-        IReadOnlyList<RoiSubscription> rois, CancellationToken sessionCt)
-        => TrackAsync(clientName, rois, hasSettingsWindow: false, sessionCt);
-
-    /// <summary>
-    /// Opens the Track stream, completes the handshake, sends the initial ROI set, returns the
     /// session. The returned session has already been told what protocol version and engine build
     /// it is talking to — the ack is awaited here rather than surfaced through
     /// <see cref="TrackSession.Ticks"/>, so a plugin never has to filter a handshake message out of
@@ -170,10 +162,6 @@ public sealed class CaptureClient : IDisposable
     /// The complete region set for the session. Sent as the initial subscription, so it must be
     /// whole before the first tick — per-tick atomicity leaves no mid-tick round-trip to add one.
     /// </param>
-    /// <param name="hasSettingsWindow">
-    /// Declared in the Hello: the plugin can open its own settings window when the engine asks.
-    /// False is what an older plugin says.
-    /// </param>
     /// <param name="sessionCt">
     /// Governs the whole subscription, not just this call: it is the Track call's own token, so
     /// firing it later ends the stream and makes <see cref="TrackSession.Ticks"/> throw. Pass the
@@ -182,8 +170,8 @@ public sealed class CaptureClient : IDisposable
     /// an unexplained engine disconnect.
     /// </param>
     public Task<TrackSession> TrackAsync(string clientName,
-        IReadOnlyList<RoiSubscription> rois, bool hasSettingsWindow, CancellationToken sessionCt)
-        => TrackAsync(clientName, rois, hasSettingsWindow, hasPage: false, sessionCt);
+        IReadOnlyList<RoiSubscription> rois, CancellationToken sessionCt)
+        => TrackAsync(clientName, rois, hasPage: false, sessionCt);
 
     /// <summary>
     /// The same handshake, also declaring whether the plugin has a page. Internal because the page
@@ -192,12 +180,12 @@ public sealed class CaptureClient : IDisposable
     /// page messages it has no way to read.
     /// </summary>
     internal async Task<TrackSession> TrackAsync(string clientName,
-        IReadOnlyList<RoiSubscription> rois, bool hasSettingsWindow, bool hasPage, CancellationToken sessionCt)
+        IReadOnlyList<RoiSubscription> rois, bool hasPage, CancellationToken sessionCt)
     {
         var session = new TrackSession(_client.Track(cancellationToken: sessionCt));
         try
         {
-            await session.SendHelloAsync(clientName, ClientProtocolVersion, hasSettingsWindow, hasPage);
+            await session.SendHelloAsync(clientName, ClientProtocolVersion, hasPage);
 
             // Before the ROI set rather than after: an engine that refuses the version faults the
             // stream, and subscribing into a stream already on its way down would report the
@@ -314,21 +302,6 @@ public sealed class TrackSession : IAsyncDisposable
     public string EngineVersion { get; private set; } = string.Empty;
 
     /// <summary>
-    /// Invoked for each <see cref="ApplySettings"/> the engine forwards down the response stream —
-    /// a user editing this plugin's settings in the panel. Runs inline on the tick loop, between
-    /// ticks, so it never overlaps a tick. Null until the host wires it; a null handler drops the
-    /// message, which is what an older host with no settings support does.
-    /// </summary>
-    internal Func<ApplySettings, CancellationToken, Task>? ApplySettingsHandler { get; set; }
-
-    /// <summary>
-    /// Invoked for each <c>OpenSettings</c> the engine sends — the user clicked this plugin's
-    /// Settings button. Synchronous and expected to return at once: the host hands the work off
-    /// rather than running it on the tick loop. Null drops the message, as for an older host.
-    /// </summary>
-    internal Action<CancellationToken>? OpenSettingsHandler { get; set; }
-
-    /// <summary>
     /// Invoked with the <c>json</c> of each <c>PageToPlugin</c> the engine relays — a message the
     /// plugin's page posted. Synchronous and expected to return at once: the host queues the message
     /// and hands it to the plugin off the tick loop. Null drops the message, as for an older host.
@@ -337,7 +310,7 @@ public sealed class TrackSession : IAsyncDisposable
 
     /// <summary>
     /// Invoked for each <c>PageOpened</c> — a page of this plugin loaded and needs current state.
-    /// Synchronous and expected to return at once, like <see cref="OpenSettingsHandler"/>. Null drops
+    /// Synchronous and expected to return at once, like <see cref="PageToPluginHandler"/>. Null drops
     /// the message.
     /// </summary>
     internal Action<CancellationToken>? PageOpenedHandler { get; set; }
@@ -350,25 +323,9 @@ public sealed class TrackSession : IAsyncDisposable
     {
         await foreach (var response in _call.ResponseStream.ReadAllAsync(ct))
         {
-            // Settings edits ride the same response stream but are not ticks: dispatch them to the
-            // host's handler and keep going, so Ticks still yields only ticks and per-tick
-            // atomicity is unaffected.
-            if (response.MsgCase == TrackResponse.MsgOneofCase.ApplySettings)
-            {
-                if (ApplySettingsHandler is { } handler)
-                    await handler(response.ApplySettings.ToApplySettings(), ct);
-
-                continue;
-            }
-
-            if (response.MsgCase == TrackResponse.MsgOneofCase.OpenSettings)
-            {
-                OpenSettingsHandler?.Invoke(ct);
-                continue;
-            }
-
-            // Page traffic rides the same stream and, like settings, is not a tick. Handed off
-            // rather than awaited, so a page cannot stall the ticks behind it.
+            // Page traffic rides the same response stream but is not a tick: hand it to the host and
+            // keep going, so Ticks still yields only ticks and per-tick atomicity is unaffected.
+            // Handed off rather than awaited, so a page cannot stall the ticks behind it.
             if (response.MsgCase == TrackResponse.MsgOneofCase.PageToPlugin)
             {
                 PageToPluginHandler?.Invoke(response.PageToPlugin.Json, ct);
@@ -402,25 +359,6 @@ public sealed class TrackSession : IAsyncDisposable
         }
     }
 
-    /// <summary>
-    /// Sends the plugin's current <see cref="SettingsSpec"/> up the request stream. Serialised with
-    /// every other request-stream writer through the same gate, so it is safe to call from the tick
-    /// loop while a tracker thread may be updating ROIs.
-    /// </summary>
-    public Task PublishSettingsAsync(SettingsSpec spec)
-        => PublishSettingsAsync(spec, CancellationToken.None);
-
-    /// <summary>
-    /// Sends the plugin's current settings spec while observing <paramref name="ct"/> before it
-    /// acquires the request-stream writer. The existing tokenless overload remains for binary
-    /// compatibility with plugins compiled against the first settings surface.
-    /// </summary>
-    public Task PublishSettingsAsync(SettingsSpec spec, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(spec);
-        return SendAsync(new TrackRequest { Settings = spec.ToProto() }, ct);
-    }
-
     /// <summary>Full-replacement update of the subscribed set.</summary>
     public Task UpdateRoisAsync(IReadOnlyList<RoiSubscription> rois)
         => UpdateRoisAsync(rois, CancellationToken.None);
@@ -448,15 +386,13 @@ public sealed class TrackSession : IAsyncDisposable
     internal Task PostToPageAsync(string json, CancellationToken ct)
         => SendAsync(new TrackRequest { PluginToPage = new PluginToPage { Json = json } }, ct);
 
-    internal Task SendHelloAsync(string clientName, uint protocolVersion, bool hasSettingsWindow = false,
-        bool hasPage = false)
+    internal Task SendHelloAsync(string clientName, uint protocolVersion, bool hasPage = false)
         => SendAsync(new TrackRequest
         {
             Hello = new Hello
             {
                 ClientName = clientName,
                 ProtocolVersion = protocolVersion,
-                HasSettingsWindow = hasSettingsWindow,
                 HasPage = hasPage,
             },
         });
