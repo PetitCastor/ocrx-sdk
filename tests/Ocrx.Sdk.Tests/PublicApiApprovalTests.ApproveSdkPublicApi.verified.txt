@@ -90,6 +90,7 @@ namespace Ocrx.Sdk
         public System.Collections.Generic.IReadOnlyList<string> ConnectedClients { get; init; }
         public string EngineVersion { get; init; }
         public int FrameHeight { get; init; }
+        public ulong FrameSeq { get; init; }
         public int FrameWidth { get; init; }
         public uint NegotiatedProtocol { get; init; }
         public string OcrLanguage { get; init; }

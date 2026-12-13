@@ -40,6 +40,15 @@ public class EngineInfoTests
         Assert.Equal(TimeSpan.FromMilliseconds(250), info.ScanInterval);
     }
 
+    [Fact]
+    public void From_CarriesTheFrameSequenceAndTheGenerationOfOneResponse()
+    {
+        var info = EngineInfo.From(new StatusResponse { FrameSeq = 42, CaptureTargetGeneration = 7 });
+
+        Assert.Equal(42ul, info.FrameSeq);
+        Assert.Equal(7ul, info.Target.Generation);
+    }
+
     /// <summary>
     /// Nothing session-scoped is known from a status read alone, and claiming a negotiated version
     /// that was never negotiated is exactly what the handshake refuses elsewhere.

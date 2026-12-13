@@ -72,8 +72,8 @@ public sealed class CaptureClient : IDisposable
 
     /// <summary>
     /// <see cref="WaitForEngineAsync"/> without the mapping — the raw status message, for the engine's
-    /// own tests and for the fields <see cref="EngineInfo"/> deliberately does not carry (the frame
-    /// sequence, the supported protocol range).
+    /// own tests and for the fields <see cref="EngineInfo"/> deliberately does not carry (the
+    /// supported protocol range).
     /// </summary>
     /// <remarks>
     /// Internal, not obsolete-public: <see cref="StatusResponse"/> is generated, and an exported
