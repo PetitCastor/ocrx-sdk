@@ -43,6 +43,14 @@ public sealed record EngineInfo(
     /// </summary>
     public CaptureTarget Target { get; init; } = CaptureTarget.NotReported;
 
+    /// <summary>
+    /// The engine's frame sequence at the status read this value was built from: a snapshot, not a
+    /// live counter. Comes from the same response as <see cref="CaptureTarget.Generation"/> on
+    /// <see cref="Target"/>, so a tick with a higher <see cref="TickData.FrameSeq"/> was scanned after
+    /// the read. 0 before the first frame.
+    /// </summary>
+    public ulong FrameSeq { get; init; }
+
     /// <summary>Maps a status read. Nothing session-scoped is known yet; see <see cref="WithSession"/>.</summary>
     internal static EngineInfo From(StatusResponse status) => new(
         EngineVersion: status.EngineVersion,
@@ -57,6 +65,7 @@ public sealed record EngineInfo(
             : EngineDefaults.DefaultScanInterval)
     {
         Target = CaptureTarget.From(status),
+        FrameSeq = status.FrameSeq,
     };
 
     /// <summary>

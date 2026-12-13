@@ -54,8 +54,16 @@ internal static class NamedPipeChannel
             ConnectTimeout = ConnectTimeout,
             ConnectCallback = async (_, ct) =>
             {
+                // CurrentUserOnly is what stops pipe squatting: the pipe name is public, so another
+                // user's process could create it first and answer as the engine. With the flag .NET
+                // reads the server pipe's owner after connecting and throws
+                // UnauthorizedAccessException, before a byte is sent, unless it is this process's own.
+                // The engine passes: it is a per-user (asInvoker) process and Kestrel's named-pipe
+                // transport creates its pipe current-user-only by default. On Windows the check also
+                // covers elevation: an elevated process's owner is the Administrators group, so engine
+                // and plugin must run at the same elevation.
                 var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut,
-                    PipeOptions.WriteThrough | PipeOptions.Asynchronous,
+                    PipeOptions.WriteThrough | PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly,
                     TokenImpersonationLevel.Anonymous);
                 try { await pipe.ConnectAsync(ct); return pipe; }
                 catch { await pipe.DisposeAsync(); throw; }

@@ -19,7 +19,7 @@ implementation details remain private; the protocol source and compatibility rul
 | Endpoint | Windows named pipe, default `OCRX.Engine` (`Ocrx.Contracts/PipeContract.cs`) |
 | Override | engine `--pipe <name>` / `%LOCALAPPDATA%\OCRX\engine-config.json`; each plugin's `config.json` must match |
 | Protocol | gRPC over HTTP/2, prior knowledge (`GrpcHost.cs:38` forces `HttpProtocols.Http2`) |
-| Security | Plaintext. A pipe carries no TLS to negotiate with; it inherits the logon session's ACL, and the engine is a per-user process |
+| Security | Plaintext. A pipe carries no TLS to negotiate with. The engine is a per-user process whose pipe is current-user-only, and the SDK dials with `PipeOptions.CurrentUserOnly`, so it refuses a pipe owned by anyone else. Engine and plugin must run at the same elevation |
 | Connections | One channel per plugin process (`NamedPipeChannel.Create`), one `Track` stream per channel |
 
 A pipe that nobody serves makes the dial *block* rather than fail, which is why the SDK bounds it
