@@ -58,25 +58,6 @@ public interface IPluginServices
     Task<OcrRegionResult?> ReadRoiAsync(RoiSubscription roi, CancellationToken ct);
 
     /// <summary>
-    /// Projects the plugin's editable settings into the engine's Settings panel, carrying the
-    /// current values. Send one on connect and again whenever a value changes — the spec is a full
-    /// idempotent replacement, so re-sending it is always safe. The engine renders one generic
-    /// widget per <see cref="SettingsField"/> and never learns what a field means.
-    /// </summary>
-    /// <remarks>
-    /// DEPRECATED in favour of a plugin-owned settings window (<see cref="IOcrxPlugin.HasSettingsWindow"/>)
-    /// and removed in a later major release. Not marked <c>[Obsolete]</c>, so plugins that build with
-    /// warnings as errors keep compiling.
-    /// <para>
-    /// Best-effort by design: with no live session (the plugin is between connects) the call is a
-    /// no-op, because the plugin re-publishes on the next <see cref="SessionEvent.Connected"/>. A
-    /// default no-op implementation keeps older plugin test doubles — which know nothing about
-    /// settings — compiling against this surface.
-    /// </para>
-    /// </remarks>
-    Task PublishSettingsAsync(SettingsSpec spec, CancellationToken ct = default) => Task.CompletedTask;
-
-    /// <summary>
     /// Replaces the plugin's whole ROI set on the live session, for a plugin whose regions move at
     /// runtime — a game setting that zooms the HUD, say. The engine applies it from its next scan;
     /// a tick already in flight still carries the old rects under the same ids.
@@ -88,7 +69,7 @@ public interface IPluginServices
     /// old one. Keep the ids stable: only rects and scales should move, because a tick already in
     /// flight is matched against the current set by id. Concurrent calls are serialised on the wire
     /// in no particular order, so a plugin that can race itself should make its own calls sequential.
-    /// Best-effort like <see cref="PublishSettingsAsync"/>: with no live session the call is a no-op,
+    /// Best-effort: with no live session (the plugin is between connects) the call is a no-op,
     /// because the next connect sends <see cref="IOcrxPlugin.Rois"/>. A default no-op keeps older
     /// plugin test doubles compiling.
     /// </remarks>
@@ -98,7 +79,8 @@ public interface IPluginServices
     /// Rebuilds the run's output sinks from <paramref name="config"/> and swaps them in live, so a
     /// settings change that alters an <c>"overlay"</c> (or any other) output takes effect with no
     /// process restart. Call it after mutating the plugin's <see cref="PluginConfig.Outputs"/> and
-    /// persisting the file, from inside <see cref="IOcrxPlugin.OnApplySettings"/>.
+    /// persisting the file, from the plugin's settings edit callback (a
+    /// <see cref="Forms.SettingsPage"/> edit, say).
     /// </summary>
     /// <remarks>
     /// The old sinks are disposed after the new ones are in place — the overlay window is torn down
@@ -125,7 +107,7 @@ public interface IPluginServices
     /// item forever. One-shot replies belong in <see cref="SendToPageAsync"/>.
     /// </para>
     /// <para>
-    /// Safe from any thread. Best-effort like <see cref="PublishSettingsAsync"/>: with no page open,
+    /// Safe from any thread. Best-effort like <see cref="UpdateRoisAsync"/>: with no page open,
     /// or no live session, the message is kept and nothing is sent. The engine relays it without
     /// reading it. A default no-op keeps older test doubles compiling.
     /// </para>

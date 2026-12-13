@@ -7,8 +7,8 @@ namespace Ocrx.Sdk;
 /// loop, one at a time and in the order they arrived.
 /// </summary>
 /// <remarks>
-/// Not a <c>Task.Run</c> per message, as <see cref="TickDispatcher.OpenSettings"/> is: an open request
-/// is idempotent, but page messages are the user's actions in order ("pick this date", then "apply"),
+/// Not a <c>Task.Run</c> per message, as <see cref="TickDispatcher.PageOpened"/> is: a replay is
+/// idempotent, but page messages are the user's actions in order ("pick this date", then "apply"),
 /// and two of them running at once could land in either order. A single reader keeps them serial.
 /// Bounded, because the page is outside the plugin's control: a page that posts faster than the plugin
 /// handles must not grow the plugin's memory without limit, so past

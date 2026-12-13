@@ -118,7 +118,7 @@ public static class OcrxPluginHost
                 config.SaveDebugFrames ? client.DumpFrameAsync : null,
                 client.ReadRoiAsync, recordSink: null, outputPipeline: outputPipeline);
 
-            // A settings apply that changes an output (an overlay theme, typically) recomposes the
+            // A settings edit that changes an output (an overlay theme, typically) recomposes the
             // sinks from the mutated config and swaps them live. The host owns the pipeline and the
             // options a rebuild must honour, so the seam is a delegate it closes over rather than
             // state the services would otherwise have to carry.

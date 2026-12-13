@@ -6,8 +6,8 @@ document states the parts of it that are agreements rather than message shapes â
 who is allowed to break what, and which guarantees a plugin may rely on.
 
 Governance: `buf.yaml` at the repo root plus the `proto-guard` job in `.github/workflows/ci.yml`.
-Every PR is linted and compared against `master` with `buf breaking` at `WIRE_JSON` level, so a
-field cannot be deleted, renumbered or retyped without CI going red.
+Every PR is linted and compared against `master` with `buf breaking` at `PACKAGE` level, so a
+field or message cannot be deleted, renumbered or retyped without CI going red.
 
 Public integration guidance lives in [`PLUGIN-AUTHORING.md`](PLUGIN-AUTHORING.md). Engine
 implementation details remain private; the protocol source and compatibility rules remain public here.
@@ -70,33 +70,6 @@ Rules, both sides:
 - **Rejection is not retryable.** Two running processes do not change version, so the SDK raises
   `ProtocolMismatchException` on the first answer rather than polling on.
 
-## Settings window
-
-A plugin owns its settings. It draws its own window; the engine renders no field and holds no value.
-The engine keeps one generic entry point, a Settings button on the plugin's row, and the protocol
-carries just two things for it:
-
-| Direction | Message | Meaning |
-| --- | --- | --- |
-| Plugin to engine | `Hello.has_settings_window = true` | The plugin can open a settings window. `false` (what an older plugin sends) means no button. |
-| Engine to plugin | `TrackResponse.open_settings` (`OpenSettings {}`) | The user clicked the button. Carries nothing; the plugin opens or raises its window. |
-
-- **The engine sends `OpenSettings` only to a plugin that declared the flag.** An older plugin skips
-  the unknown `oneof` arm; an older engine never sends it. Both are additive, so
-  `protocol_version` is unchanged.
-- **The SDK does not run it on the tick loop.** `TrackSession.Ticks` hands it to the host and keeps
-  reading, and `IOcrxPlugin.OnOpenSettings` is started on the thread pool without being awaited: the
-  window lives on its own thread and ticks must not stall behind it. It can therefore overlap
-  `OnTickAsync`, and repeated clicks can overlap each other; the plugin makes opening idempotent.
-- **A throwing `OnOpenSettings` is logged, not fatal.**
-
-**Deprecated: the settings projection.** `TrackRequest.settings` (`SettingsSpec`) and
-`TrackResponse.apply_settings` (`ApplySettings`), with their messages, are superseded by the above
-and will be removed (field numbers reserved) in a later major release. Until then they still work.
-They are deprecated by comment only: no `[deprecated = true]` and no `[Obsolete]`, because the
-generated `[Obsolete]` would break consumers that build with warnings as errors. See
-[`PLUGIN-SETTINGS.md`](PLUGIN-SETTINGS.md) for the legacy contract.
-
 ## Plugin page
 
 A plugin can supply an HTML page, its `view/` folder (entry `view/index.html`) beside its executable,
@@ -148,6 +121,23 @@ itself never sees the envelope.
 message: it unwraps one string and wraps another. The engine may also name the first theme in the page
 URL (`index.html?ocrx-theme=dark`), so the first paint is already right. The bridge ignores an
 envelope kind it does not know, as an older plugin ignores a new `oneof` arm.
+
+## Retired in 3.0
+
+SDK 3.0 removed two earlier settings mechanisms, both replaced by the plugin page and the SDK's HTML
+settings form, which travel as ordinary page messages:
+
+| Field | Was | Status |
+| --- | --- | --- |
+| `Hello.has_settings_window` (3) | The plugin could open its own settings window. | Reserved (number and name). |
+| `TrackResponse.open_settings` (5, `OpenSettings`) | The user clicked the plugin's Settings button. | Reserved; message removed. |
+| `TrackRequest.settings` (3, `SettingsSpec`) | The plugin's fields, for a panel the engine drew. | Reserved; message removed. |
+| `TrackResponse.apply_settings` (3, `ApplySettings`) | The user's edits from that panel. | Reserved; message removed. |
+
+`SettingsField`, `SettingsOption`, `SettingsFieldType` and `SettingsValue` went with them. The
+numbers and names are never reused. A peer that still sends them breaks nothing: proto3 skips an
+unknown field or `oneof` arm, so `protocol_version` is unchanged. Plugin-side migration:
+[Migrating to 3.0](COMPATIBILITY.md#migrating-to-30).
 
 ## Version policy
 

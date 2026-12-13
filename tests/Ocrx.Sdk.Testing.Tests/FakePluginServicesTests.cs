@@ -165,17 +165,6 @@ public class FakePluginServicesTests
     }
 
     [Fact]
-    public async Task PublishSettingsAsync_RecordsTheSpec()
-    {
-        var services = new FakePluginServices();
-        var spec = new SettingsSpec([new SettingsField("theme", "Theme", SettingsFieldType.Select, "dark")]);
-
-        await services.PublishSettingsAsync(spec);
-
-        Assert.Same(spec, Assert.Single(services.Published));
-    }
-
-    [Fact]
     public async Task RebuildOutputsAsync_RecordsTheConfig()
     {
         var services = new FakePluginServices();

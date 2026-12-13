@@ -72,9 +72,9 @@ message RoiSpec {
 message Hello {
   string client_name = 1;  // e.g. "refinery"
   uint32 protocol_version = 2;  // 0 = legacy client (pre-versioning); engine treats 0 as 1
-  // The plugin can open its own settings window when asked (TrackResponse.open_settings). false —
-  // what an old plugin sends — means the engine offers no Settings button for it.
-  bool has_settings_window = 3;
+  // 3 was has_settings_window, retired in 3.0; see "retired in 3.0" below.
+  reserved 3;
+  reserved "has_settings_window";
   // The plugin has a page: the view/ folder beside its executable, entry view/index.html. The engine
   // shows it inside its own window and relays messages between it and the plugin (PageToPlugin,
   // PluginToPage, PageOpened). false — what an old plugin sends — means no page and no relay.
@@ -87,10 +87,12 @@ message RoiSetUpdate {
 }
 
 message TrackRequest {
+  // 3 was settings (SettingsSpec), retired in 3.0; see "retired in 3.0" below.
+  reserved 3;
+  reserved "settings";
   oneof msg {
     Hello hello = 1;
     RoiSetUpdate rois = 2;
-    SettingsSpec settings = 3;  // DEPRECATED, see settings section: plugin projects its editable settings
     PluginToPage plugin_to_page = 4;  // a message for the plugin's page; see page section
   }
 }
@@ -163,12 +165,14 @@ message TickResult {
 }
 
 message TrackResponse {
+  // 3 was apply_settings (ApplySettings) and 5 was open_settings (OpenSettings), both retired in 3.0;
+  // see "retired in 3.0" below.
+  reserved 3, 5;
+  reserved "apply_settings", "open_settings";
   oneof msg {
     TickResult tick = 1;
     HelloAck hello_ack = 2;  // sent exactly once, before first tick, in response to Hello
-    ApplySettings apply_settings = 3;  // DEPRECATED, see settings section: engine forwards user edits down
     StreamEnd stream_end = 4;  // engine has no more responses; client must half-close Track
-    OpenSettings open_settings = 5;  // user clicked the plugin's Settings button; see OpenSettings
     PageToPlugin page_to_plugin = 6;  // the plugin's page sent a message; see page section
     PageOpened page_opened = 7;  // a page of the plugin finished loading; see page section
   }
@@ -177,12 +181,6 @@ message TrackResponse {
 // An in-band terminal marker. Its receipt is the client-visible proof that every preceding response
 // was delivered; the client then half-closes its request stream before the engine tears down the pipe.
 message StreamEnd {}
-
-// engine -> plugin. The user asked for this plugin's settings window. Carries nothing: the engine
-// neither knows nor holds any setting, and the plugin owns the window, its fields and its values.
-// Sent only to a plugin that declared Hello.has_settings_window. An old plugin skips the unknown
-// oneof arm (proto3), and an old engine never sends it, so no ProtocolVersion bump.
-message OpenSettings {}
 
 message HelloAck {
   uint32 negotiated_protocol_version = 1;
@@ -236,73 +234,23 @@ message PageToPlugin {
 // its page is open. Carries nothing.
 message PageOpened {}
 
-// ---------- plugin settings projection (DEPRECATED) ----------
+// ---------- retired in 3.0 ----------
 //
-// Deprecated in favour of plugin-owned settings windows (Hello.has_settings_window and
-// TrackResponse.open_settings, TASK-PWIN): the plugin draws its own window and the engine renders
-// no field and holds no value. Still honoured while engines and plugins that predate that contract
-// are in the field. TrackRequest.settings (3) and TrackResponse.apply_settings (3), with the
-// messages below, will be removed (field numbers reserved) in a later major release. Deliberately
-// NOT marked [deprecated = true]: the generated C# would carry [Obsolete], which breaks consumers
-// that build with warnings as errors and still use the projection.
+// SDK 3.0 removed two earlier ways for a plugin to expose its settings. Both are replaced by the
+// plugin page (Hello.has_page) and the SDK's HTML settings form, which travel as ordinary page
+// messages and need nothing of their own on the wire.
 //
-// A plugin projects its own editable settings into the engine's Settings panel. The engine is
-// schema-blind: it renders one generic widget per declared field and NEVER learns a field's
-// meaning — exactly as RoiOverlayController treats plugin ROIs as opaque rectangles. Values
-// travel as strings in both directions; the PLUGIN owns all parsing and validation.
+//   - The settings projection: the plugin sent a SettingsSpec up as TrackRequest.settings (3), the
+//     engine drew a generic Settings panel from it and sent the user's edits down as
+//     TrackResponse.apply_settings (3, ApplySettings). The messages SettingsSpec, SettingsField,
+//     SettingsOption, SettingsFieldType, ApplySettings and SettingsValue went with it.
+//   - The settings window: the plugin declared Hello.has_settings_window (3), and the engine sent
+//     TrackResponse.open_settings (5, OpenSettings) when the user clicked its Settings button.
 //
-// Direction is forced by the RPC shape: the plugin is the gRPC client, the engine the server, so
-// the spec rides TrackRequest (plugin -> engine) and the apply rides TrackResponse
-// (engine -> plugin). The engine cannot dial the plugin. All of this is additive: an old peer on
-// either side skips the unknown oneof arm (proto3), so no ProtocolVersion bump.
-
-// Buf STANDARD lint requires ENUM_VALUE_PREFIX, so the wire names carry the enum-name prefix. The
-// C# generator strips it, so the generated surface is Select / Toggle / Int / Float / String.
-enum SettingsFieldType {
-  SETTINGS_FIELD_TYPE_UNSPECIFIED = 0;  // engine renders nothing for an unknown/unset type
-  SETTINGS_FIELD_TYPE_SELECT = 1;   // options is the closed value set
-  SETTINGS_FIELD_TYPE_TOGGLE = 2;   // value is "true"/"false"
-  SETTINGS_FIELD_TYPE_INT = 3;      // value parses as an integer; min/max bound it
-  SETTINGS_FIELD_TYPE_FLOAT = 4;    // value parses as a double; min/max bound it
-  SETTINGS_FIELD_TYPE_STRING = 5;   // free text
-}
-
-message SettingsOption {
-  string value = 1;  // the string that goes on the wire when chosen
-  string label = 2;  // human-facing text for the widget
-}
-
-message SettingsField {
-  // Opaque to the engine; non-empty and unique within a SettingsSpec, so an ApplySettings value
-  // identifies exactly one field.
-  string id = 1;
-  string label = 2;
-  string help = 3;
-  SettingsFieldType type = 4;
-  string value = 5;   // current value, as a string
-  repeated SettingsOption options = 6;  // SELECT only; the closed set of choices
-  // INT/FLOAT only. Presence distinguishes an unbounded side from a valid zero bound.
-  optional double min = 7;
-  optional double max = 8;
-  string group = 9;   // optional section header the engine may group by
-}
-
-// plugin -> engine. Sent on connect and whenever the plugin's settings change, always carrying
-// current values. An empty fields list means the plugin has no editable settings (empty panel).
-message SettingsSpec {
-  repeated SettingsField fields = 1;
-}
-
-// engine -> plugin. The user-edited values the plugin must validate, apply, persist to its own
-// config, and reflect back in a fresh SettingsSpec. Only changed fields need appear.
-message ApplySettings {
-  repeated SettingsValue values = 1;
-}
-
-message SettingsValue {
-  string id = 1;     // matches a SettingsField.id the plugin declared
-  string value = 2;  // the new value, as a string
-}
+// Their field numbers and names are reserved in Hello, TrackRequest and TrackResponse and are never
+// reused. A peer that still sends them breaks nothing: proto3 skips an unknown field or oneof arm, so
+// a newer engine ignores an older plugin's spec or flag, and a newer plugin ignores an older engine's
+// edits or open request. Nothing that still exists changed meaning, so ProtocolVersion is unchanged.
 
 // ---------- unary ----------
 

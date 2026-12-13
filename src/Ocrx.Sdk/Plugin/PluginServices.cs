@@ -67,15 +67,8 @@ internal sealed class PluginServices : IPluginServices
         OcrLanguage: "", ConnectedClients: [], ScanInterval: EngineDefaults.DefaultScanInterval);
 
     /// <summary>
-    /// The current session's settings writer, installed by the host after each successful Track
-    /// handshake. A delegate keeps this class testable without manufacturing a gRPC stream; it is
-    /// always the live <see cref="TrackSession.PublishSettingsAsync(SettingsSpec, CancellationToken)"/> method in production.
-    /// </summary>
-    internal Func<SettingsSpec, CancellationToken, Task>? PublishSettingsHandler { get; set; }
-
-    /// <summary>
-    /// The current session's ROI writer, installed alongside <see cref="PublishSettingsHandler"/>
-    /// and for the same reason; always the live
+    /// The current session's ROI writer, installed by the host after each successful Track
+    /// handshake. A delegate keeps this class testable without manufacturing a gRPC stream; always the live
     /// <see cref="TrackSession.UpdateRoisAsync(IReadOnlyList{RoiSubscription}, CancellationToken)"/>
     /// in production.
     /// </summary>
@@ -178,25 +171,6 @@ internal sealed class PluginServices : IPluginServices
         }
     }
 
-    public async Task PublishSettingsAsync(SettingsSpec spec, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(spec);
-
-        if (PublishSettingsHandler is not { } publish)
-            return;
-
-        try
-        {
-            await publish(spec, ct);
-        }
-        catch (Exception ex) when (IsSessionGone(ex, ct))
-        {
-            // The session ended between the check and the write. Not a failure the plugin can act
-            // on: the engine gets a fresh spec when the plugin re-publishes on the next connect.
-            LogVerbose($"settings publish skipped — no live session: {ex.Message}");
-        }
-    }
-
     public async Task UpdateRoisAsync(IReadOnlyList<RoiSubscription> rois, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(rois);
@@ -210,7 +184,7 @@ internal sealed class PluginServices : IPluginServices
         }
         catch (Exception ex) when (IsSessionGone(ex, ct))
         {
-            // Same race as a settings publish: the session ended under the write. The runner reads
+            // The session ended between the check and the write. The runner reads
             // IOcrxPlugin.Rois again once the next session's writer is installed, so nothing is lost.
             LogVerbose($"ROI update skipped — no live session: {ex.Message}");
         }

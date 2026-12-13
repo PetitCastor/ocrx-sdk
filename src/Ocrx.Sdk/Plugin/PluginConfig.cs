@@ -82,7 +82,7 @@ public abstract class PluginConfig
     }
 
     /// <summary>
-    /// Creates an independent candidate for a settings apply. The candidate retains the loaded
+    /// Creates an independent candidate for a settings edit. The candidate retains the loaded
     /// config's relative output-path forms so a successful unrelated edit does not make those paths
     /// absolute when persisted.
     /// </summary>
@@ -103,8 +103,8 @@ public abstract class PluginConfig
 
     /// <summary>
     /// Writes the config back to <paramref name="path"/> as the same camel-cased, indented JSON
-    /// <see cref="Load{T}"/> reads, for a plugin persisting a settings change from
-    /// <see cref="IOcrxPlugin.OnApplySettings"/>. Serialised through the runtime type, so a derived
+    /// <see cref="Load{T}"/> reads, for a plugin persisting a settings change (from its
+    /// <see cref="Forms.SettingsPage"/> edit callback, say). Serialised through the runtime type, so a derived
     /// config's own fields are written too.
     /// </summary>
     /// <remarks>
@@ -147,32 +147,6 @@ public abstract class PluginConfig
                 ? original
                 : Path.IsPathRooted(spec.Path) ? null : spec.Path;
         }).ToList();
-    }
-
-    /// <summary>
-    /// Reconciles output paths after a settings apply. A plugin's apply delegate may set a
-    /// <see cref="SinkSpec.Path"/> to a new relative literal (e.g. the user edits a file-sink path);
-    /// <see cref="Load{T}"/> and <see cref="CloneForSettings{TConfig}"/> both leave in-memory paths
-    /// absolute, so any path still relative here was written by the apply. For each such entry, record
-    /// the relative spelling for persistence and resolve the in-memory path to absolute — exactly what
-    /// <see cref="Load{T}"/> produces — so the following rebuild resolves against the config directory,
-    /// not the process CWD, and <see cref="Save"/> writes the relative form back.
-    /// </summary>
-    internal void ResolveSettingsOutputPaths(string configPath)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(configPath);
-
-        for (var index = 0; index < Outputs.Count; index++)
-        {
-            var spec = Outputs[index];
-            if (spec is null || string.IsNullOrWhiteSpace(spec.Path) || Path.IsPathRooted(spec.Path))
-                continue;
-
-            while (_persistedOutputPaths.Count <= index)
-                _persistedOutputPaths.Add(null);
-            _persistedOutputPaths[index] = spec.Path;
-            spec.Path = ResolveAgainstConfig(spec.Path, configPath);
-        }
     }
 
     /// <summary>

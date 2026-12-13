@@ -39,23 +39,17 @@ internal sealed class RecordingOutput : IPluginOutput
 internal sealed class StubPlugin : IOcrxPlugin
 {
     private readonly Func<TickContext, CancellationToken, Task>? _onTick;
-    private readonly Func<ApplySettings, IPluginServices, CancellationToken, Task>? _onApply;
     private readonly Func<IPluginServices, CancellationToken, Task>? _onConnected;
-    private readonly Func<IPluginServices, CancellationToken, Task>? _onOpenSettings;
     private readonly Func<string, IPluginServices, CancellationToken, Task>? _onPageMessage;
 
     public StubPlugin(Func<TickContext, CancellationToken, Task>? onTick = null,
         RoiErrorPolicy errorPolicy = RoiErrorPolicy.PassThrough,
-        Func<ApplySettings, IPluginServices, CancellationToken, Task>? onApply = null,
         Func<IPluginServices, CancellationToken, Task>? onConnected = null,
-        Func<IPluginServices, CancellationToken, Task>? onOpenSettings = null,
         Func<string, IPluginServices, CancellationToken, Task>? onPageMessage = null)
     {
         _onTick = onTick;
         ErrorPolicy = errorPolicy;
-        _onApply = onApply;
         _onConnected = onConnected;
-        _onOpenSettings = onOpenSettings;
         _onPageMessage = onPageMessage;
     }
 
@@ -69,7 +63,6 @@ internal sealed class StubPlugin : IOcrxPlugin
     public List<SessionEvent> Events { get; } = [];
     public List<TickData> Ticks { get; } = [];
     public List<TickData> ManualTicks { get; } = [];
-    public List<ApplySettings> Applied { get; } = [];
 
     /// <summary>Extra lines the host must print under its own summary.</summary>
     public List<string> Summary { get; } = [];
@@ -86,19 +79,6 @@ internal sealed class StubPlugin : IOcrxPlugin
         ManualTicks.Add(ctx.Tick);
         return OnTickAsync(ctx, ct);
     }
-
-    public async Task OnApplySettings(ApplySettings apply, IPluginServices services,
-        CancellationToken ct)
-    {
-        Applied.Add(apply);
-        if (_onApply is not null)
-            await _onApply(apply, services, ct);
-    }
-
-    public bool HasSettingsWindow { get; init; }
-
-    public Task OnOpenSettings(IPluginServices services, CancellationToken ct)
-        => _onOpenSettings?.Invoke(services, ct) ?? Task.CompletedTask;
 
     public bool HasPage { get; init; }
 

@@ -4,95 +4,30 @@ using Xunit;
 namespace Ocrx.Sdk.Tests;
 
 /// <summary>
-/// The plugin-facing settings surface (PSET-03): the host routes an engine-forwarded
-/// <see cref="ApplySettings"/> to the plugin under the same one-failure-survives rule a tick gets,
-/// a plugin publishes and rebuilds through <see cref="IPluginServices"/>, the output pipeline can
-/// swap its composed sink live, and a config persists and reloads.
+/// The plugin-facing surface a settings edit relies on: the connection hook gets live services, a
+/// plugin rebuilds its outputs through <see cref="IPluginServices"/>, the output pipeline can swap its
+/// composed sink live, and a config clones, persists and reloads.
 /// </summary>
 public class PluginSettingsSurfaceTests
 {
-    private static TickDispatcher Dispatcher(StubPlugin plugin, out RecordingOutput output)
-    {
-        output = new RecordingOutput();
-        var services = new PluginServices([], output, verbose: true, dumpFrame: null);
-        return new TickDispatcher(plugin, services, output);
-    }
-
     private static CaptureRecord Record(string text = "SETUP")
         => new(DateTime.UtcNow, "plugin", TriggerKind.Auto, text);
 
-    // ---------- dispatch of a forwarded edit ----------
+    // ---------- connection hook ----------
 
     [Fact]
-    public async Task AnApply_ReachesTheOnApplySettingsHook()
+    public async Task OnConnect_ProvidesLiveServicesForThePagesInitialState()
     {
-        var plugin = new StubPlugin();
-        var dispatcher = Dispatcher(plugin, out _);
-
-        await dispatcher.ApplySettingsAsync(
-            new ApplySettings([new SettingsValue("theme", "dark")]), default);
-
-        var apply = Assert.Single(plugin.Applied);
-        var value = Assert.Single(apply.Values);
-        Assert.Equal("theme", value.Id);
-        Assert.Equal("dark", value.Value);
-    }
-
-    /// <summary>One bad apply must not end the run, exactly as one bad tick does not.</summary>
-    [Fact]
-    public async Task WhenTheApplyThrows_TheFailureIsLoggedAndSwallowed()
-    {
-        var plugin = new StubPlugin(
-            onApply: (_, _, _) => throw new InvalidOperationException("validate exploded"))
-        {
-            Name = "signature",
-        };
-        var dispatcher = Dispatcher(plugin, out var output);
-
-        await dispatcher.ApplySettingsAsync(new ApplySettings([]), default);
-
-        Assert.Contains("settings apply failed", output.Text);
-        Assert.Contains("validate exploded", output.Text);
-    }
-
-    /// <summary>A cancellation is the run ending, not a per-apply failure, so it propagates.</summary>
-    [Fact]
-    public async Task WhenTheApplyCancels_ItPropagates()
-    {
-        var plugin = new StubPlugin(
-            onApply: (_, _, _) => throw new OperationCanceledException());
-        var dispatcher = Dispatcher(plugin, out _);
-
-        await Assert.ThrowsAsync<OperationCanceledException>(
-            () => dispatcher.ApplySettingsAsync(new ApplySettings([]), default));
-    }
-
-    // ---------- publish / rebuild through the services ----------
-
-    [Fact]
-    public async Task PublishSettings_WithNoLiveSession_IsANoOp()
-    {
-        var services = new PluginServices([], new RecordingOutput(), verbose: false, dumpFrame: null);
-
-        // No Session set — the ordinary "between connects" state. Must not throw; the plugin
-        // re-publishes on the next connect.
-        await services.PublishSettingsAsync(SettingsSpec.Empty);
-    }
-
-    [Fact]
-    public async Task OnConnect_ProvidesLiveServicesForTheInitialSettingsSpec()
-    {
-        var spec = new SettingsSpec(
-            [new SettingsField("theme", "Theme", SettingsFieldType.Select, "light")]);
-        SettingsSpec? published = null;
+        const string state = """{"type":"ocrx.settings.fields","fields":[]}""";
+        string? posted = null;
         var plugin = new StubPlugin(onConnected: async (services, ct) =>
-            await services.PublishSettingsAsync(spec, ct));
+            await services.PostToPageAsync(state, ct));
         var output = new RecordingOutput();
         var services = new PluginServices([], output, verbose: false, dumpFrame: null)
         {
-            PublishSettingsHandler = (actual, _) =>
+            PostToPageHandler = (json, _) =>
             {
-                published = actual;
+                posted = json;
                 return Task.CompletedTask;
             },
         };
@@ -100,8 +35,27 @@ public class PluginSettingsSurfaceTests
 
         await dispatcher.OnConnectedAsync(default);
 
-        Assert.Same(spec, published);
+        Assert.Equal(state, posted);
     }
+
+    [Fact]
+    public async Task OnConnect_WhenTheHookThrows_TheFailureIsLoggedAndSwallowed()
+    {
+        var plugin = new StubPlugin(onConnected: (_, _) => throw new InvalidOperationException("publish exploded"))
+        {
+            Name = "signature",
+        };
+        var output = new RecordingOutput();
+        var services = new PluginServices([], output, verbose: false, dumpFrame: null);
+        var dispatcher = new TickDispatcher(plugin, services, output);
+
+        await dispatcher.OnConnectedAsync(default);
+
+        Assert.Contains("connection initialization failed", output.Text);
+        Assert.Contains("publish exploded", output.Text);
+    }
+
+    // ---------- rebuild through the services ----------
 
     [Fact]
     public async Task RebuildOutputs_InvokesTheHostHandlerWithTheConfig()
@@ -149,7 +103,7 @@ public class PluginSettingsSurfaceTests
         Assert.True(second.Disposed);
     }
 
-    // ---------- config persist ----------
+    // ---------- config clone and persist ----------
 
     [Fact]
     public void Save_RoundTripsThroughLoad_IncludingDerivedFields()
@@ -188,195 +142,34 @@ public class PluginSettingsSurfaceTests
         }
     }
 
+    /// <summary>
+    /// The edit cycle a settings page runs: clone the loaded config, change the clone, save it. An
+    /// output path the file spelled relative stays relative, and the live config is untouched.
+    /// </summary>
     [Fact]
-    public async Task ApplyPersistRebuildAndPublishAsync_PersistsRebuildsAndPublishes()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), $"ocrx-settings-{Guid.NewGuid():N}");
-        var path = Path.Combine(dir, "config.json");
-        var output = new RecordingOutput();
-        var services = new PluginServices([], output, verbose: false, dumpFrame: null);
-        PluginConfig? rebuilt = null;
-        SettingsSpec? published = null;
-        services.RebuildOutputsHandler = (cfg, _) => { rebuilt = cfg; return Task.CompletedTask; };
-        services.PublishSettingsHandler = (spec, _) =>
-        {
-            published = spec;
-            return Task.CompletedTask;
-        };
-        var config = new SaveConfig { Theme = "light" };
-
-        try
-        {
-            var updated = await PluginSettings.ApplyPersistRebuildAndPublishAsync(
-                config,
-                path,
-                new ApplySettings([new SettingsValue("theme", "dark")]),
-                services,
-                (cfg, apply, _) =>
-                {
-                    var value = Assert.Single(apply.Values);
-                    Assert.Equal("theme", value.Id);
-                    cfg.Theme = value.Value;
-                    return Task.CompletedTask;
-                },
-                cfg => new SettingsSpec([new SettingsField("theme", "Theme", SettingsFieldType.String, cfg.Theme)]));
-
-            var saved = PluginConfig.Load<SaveConfig>(path);
-            Assert.Equal("dark", saved.Theme);
-            Assert.Equal("light", config.Theme);
-            Assert.Equal("dark", updated.Theme);
-            Assert.Same(updated, rebuilt);
-            Assert.NotNull(published);
-            var publishedField = Assert.Single(published!.Fields);
-            Assert.Equal("theme", publishedField.Id);
-            Assert.Equal("dark", publishedField.Value);
-        }
-        finally
-        {
-            if (Directory.Exists(dir))
-                Directory.Delete(dir, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task ApplyPersistRebuildAndPublishAsync_WhenValidationFails_LeavesTheLiveConfigUntouched()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"ocrx-settings-{Guid.NewGuid():N}.json");
-        var services = new PluginServices([], new RecordingOutput(), verbose: false, dumpFrame: null);
-        var config = new SaveConfig { Theme = "light" };
-
-        try
-        {
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                PluginSettings.ApplyPersistRebuildAndPublishAsync(
-                    config,
-                    path,
-                    new ApplySettings([new SettingsValue("theme", "dark"), new SettingsValue("other", "x")]),
-                    services,
-                    (_, _, _) => throw new InvalidOperationException("invalid batch"),
-                    cfg => new SettingsSpec([new SettingsField("theme", "Theme", SettingsFieldType.String, cfg.Theme)])));
-
-            Assert.Equal("light", config.Theme);
-            Assert.False(File.Exists(path));
-        }
-        finally
-        {
-            File.Delete(path);
-        }
-    }
-
-    [Fact]
-    public async Task ApplyPersistRebuildAndPublishAsync_PreservesLoadedRelativeOutputPaths()
+    public void CloneThenSave_KeepsLoadedRelativeOutputPaths_AndLeavesTheOriginalUntouched()
     {
         var dir = Path.Combine(Path.GetTempPath(), $"ocrx-settings-{Guid.NewGuid():N}");
         var path = Path.Combine(dir, "config.json");
         Directory.CreateDirectory(dir);
-        var initial = new SaveConfig
+        new SaveConfig
         {
             Theme = "light",
             Outputs = [new SinkSpec { Type = "json", Path = "records.jsonl" }],
-        };
-        initial.Save(path);
+        }.Save(path);
         var config = PluginConfig.Load<SaveConfig>(path);
-        var services = new PluginServices([], new RecordingOutput(), verbose: false, dumpFrame: null);
 
         try
         {
-            _ = await PluginSettings.ApplyPersistRebuildAndPublishAsync(
-                config,
-                path,
-                new ApplySettings([new SettingsValue("theme", "dark")]),
-                services,
-                (cfg, apply, _) =>
-                {
-                    cfg.Theme = Assert.Single(apply.Values).Value;
-                    return Task.CompletedTask;
-                },
-                cfg => new SettingsSpec([new SettingsField("theme", "Theme", SettingsFieldType.String, cfg.Theme)]));
+            var edited = config.CloneForSettings<SaveConfig>(path);
+            edited.Theme = "dark";
+            edited.Save(path);
 
-            Assert.Contains("\"path\": \"records.jsonl\"", File.ReadAllText(path));
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task ApplyPersistRebuildAndPublishAsync_WhenRebuildFails_PersistsNothing()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), $"ocrx-settings-{Guid.NewGuid():N}");
-        var path = Path.Combine(dir, "config.json");
-        var services = new PluginServices([], new RecordingOutput(), verbose: false, dumpFrame: null);
-        // The rebuild builds real sinks from the edited config and can throw on bad input. When it
-        // does, the file must not have been written — otherwise a restart reloads a config whose
-        // rebuild just failed.
-        services.RebuildOutputsHandler = (_, _) => throw new InvalidOperationException("bad sink");
-        var config = new SaveConfig { Theme = "light" };
-
-        try
-        {
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                PluginSettings.ApplyPersistRebuildAndPublishAsync(
-                    config,
-                    path,
-                    new ApplySettings([new SettingsValue("theme", "dark")]),
-                    services,
-                    (cfg, apply, _) =>
-                    {
-                        cfg.Theme = Assert.Single(apply.Values).Value;
-                        return Task.CompletedTask;
-                    },
-                    cfg => new SettingsSpec([new SettingsField("theme", "Theme", SettingsFieldType.String, cfg.Theme)])));
-
-            Assert.False(File.Exists(path));
+            var text = File.ReadAllText(path);
+            Assert.Contains("\"path\": \"records.jsonl\"", text);
+            Assert.Contains("\"theme\": \"dark\"", text);
             Assert.Equal("light", config.Theme);
-        }
-        finally
-        {
-            if (Directory.Exists(dir))
-                Directory.Delete(dir, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task ApplyPersistRebuildAndPublishAsync_WhenApplySetsANewRelativeOutputPath_RebuildsAbsoluteAndPersistsRelative()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), $"ocrx-settings-{Guid.NewGuid():N}");
-        var path = Path.Combine(dir, "config.json");
-        Directory.CreateDirectory(dir);
-        var initial = new SaveConfig
-        {
-            Outputs = [new SinkSpec { Type = "json", Path = "records.jsonl" }],
-        };
-        initial.Save(path);
-        var config = PluginConfig.Load<SaveConfig>(path);
-        var services = new PluginServices([], new RecordingOutput(), verbose: false, dumpFrame: null);
-        PluginConfig? rebuilt = null;
-        services.RebuildOutputsHandler = (cfg, _) => { rebuilt = cfg; return Task.CompletedTask; };
-
-        try
-        {
-            _ = await PluginSettings.ApplyPersistRebuildAndPublishAsync(
-                config,
-                path,
-                new ApplySettings([new SettingsValue("outputPath", "logs/new.jsonl")]),
-                services,
-                (cfg, apply, _) =>
-                {
-                    cfg.Outputs[0].Path = Assert.Single(apply.Values).Value;
-                    return Task.CompletedTask;
-                },
-                _ => SettingsSpec.Empty);
-
-            // The rebuild must see the edited path resolved against the config directory, not left
-            // relative to be re-rooted against the process CWD.
-            var rebuiltPath = Assert.Single(rebuilt!.Outputs).Path;
-            Assert.True(Path.IsPathRooted(rebuiltPath));
-            Assert.Equal(Path.GetFullPath(Path.Combine(dir, "logs", "new.jsonl")), rebuiltPath);
-
-            // The file keeps the relative spelling the user wrote.
-            Assert.Contains("\"path\": \"logs/new.jsonl\"", File.ReadAllText(path).Replace('\\', '/'));
+            Assert.NotSame(config.Outputs[0], edited.Outputs[0]);
         }
         finally
         {

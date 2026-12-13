@@ -5,7 +5,7 @@ namespace Ocrx.Sdk.Tests;
 
 /// <summary>
 /// <see cref="FormFields.Validate"/>: the checks that keep a form the page cannot draw from ever being
-/// sent, moved here from the WinForms form of <c>Ocrx.Sdk.Window</c>.
+/// sent, moved here from the WinForms form of the former <c>Ocrx.Sdk.Window</c> package.
 /// </summary>
 public class FormFieldsTests
 {
