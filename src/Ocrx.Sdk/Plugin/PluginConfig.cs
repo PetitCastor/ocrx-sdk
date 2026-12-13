@@ -82,7 +82,7 @@ public abstract class PluginConfig
     }
 
     /// <summary>
-    /// Creates an independent candidate for a settings apply. The candidate retains the loaded
+    /// Creates an independent candidate for a settings edit. The candidate retains the loaded
     /// config's relative output-path forms so a successful unrelated edit does not make those paths
     /// absolute when persisted.
     /// </summary>

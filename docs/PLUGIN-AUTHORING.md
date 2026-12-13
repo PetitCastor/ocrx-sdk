@@ -976,8 +976,8 @@ dotnet new console -n MyPlugin
   <!-- One version train: Sdk, Contracts and Sdk.Testing always move together, so pin all
        three to the same version — see COMPATIBILITY.md. -->
   <ItemGroup>
-    <PackageReference Include="Ocrx.Sdk" Version="2.*" />
-    <PackageReference Include="Ocrx.Contracts" Version="2.*" />
+    <PackageReference Include="Ocrx.Sdk" Version="3.*" />
+    <PackageReference Include="Ocrx.Contracts" Version="3.*" />
   </ItemGroup>
 
   <ItemGroup>
@@ -1033,7 +1033,7 @@ The test project — `dotnet new xunit -n MyPlugin.Tests`, then:
   <ItemGroup>
     <ProjectReference Include="..\MyPlugin\MyPlugin.csproj" />
     <!-- TickDataBuilder, FakePluginServices, ReplayHarness — same version as the SDK above. -->
-    <PackageReference Include="Ocrx.Sdk.Testing" Version="2.*" />
+    <PackageReference Include="Ocrx.Sdk.Testing" Version="3.*" />
   </ItemGroup>
 
 </Project>

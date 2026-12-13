@@ -507,8 +507,8 @@ public sealed class TrackSession : IAsyncDisposable
 
     /// <summary>
     /// Half-closes the request side once, whether the caller is disposing an abandoned session or
-    /// has received the engine's explicit <c>StreamEnd</c> marker. Serialised with every settings/
-    /// ROI write because gRPC permits only one writer at a time.
+    /// has received the engine's explicit <c>StreamEnd</c> marker. Serialised with every page/ROI
+    /// write because gRPC permits only one writer at a time.
     /// </summary>
     private async Task CompleteRequestStreamAsync()
     {
